@@ -1,5 +1,6 @@
 #include "types_data.h"
 #include "data_loader.h"
+#include "story_sync.h"
 
 #include <cmath>
 #include <cstdarg>
@@ -188,7 +189,9 @@ void loadConfig() {
     if (c.maxBlips > 140) c.maxBlips = 140;
     c.mapIconStyle = GetPrivateProfileIntA("General", "map_icon_style", ICON_DISTINCT, p);
     if (c.mapIconStyle < 0 || c.mapIconStyle > ICON_CUSTOM) c.mapIconStyle = ICON_DISTINCT;
-    c.showCompleted = GetPrivateProfileIntA("General", "show_completed", 0, p) != 0;
+    c.mapStatusFilter = GetPrivateProfileIntA("General", "map_status_filter", MSFILT_INCOMPLETE, p);
+    if (c.mapStatusFilter < 0 || c.mapStatusFilter > MSFILT_ALL) c.mapStatusFilter = MSFILT_INCOMPLETE;
+    c.showCompleted = (c.mapStatusFilter == MSFILT_ALL);
     c.liveEntityRadar = GetPrivateProfileIntA("General", "live_entity_radar", 1, p) != 0;
     c.showHud = GetPrivateProfileIntA("HUD", "show_hud", 1, p) != 0;
     c.beaconMode = GetPrivateProfileIntA("HUD", "beacon_mode", BEACON_ACTIVE_ONLY, p);
@@ -221,6 +224,7 @@ void saveConfig() {
     wi("General", "scan_radius", static_cast<int>(c.scanRadius));
     wi("General", "max_blips", c.maxBlips);
     wi("General", "map_icon_style", c.mapIconStyle);
+    wi("General", "map_status_filter", c.mapStatusFilter);
     wi("General", "show_completed", c.showCompleted ? 1 : 0);
     wi("General", "live_entity_radar", c.liveEntityRadar ? 1 : 0);
     wi("HUD", "show_hud", c.showHud ? 1 : 0);
@@ -295,6 +299,7 @@ bool loadPoiDatabase() {
         poi.completed = g_app.completedIds.count(poi.id) > 0;
         g_app.pois.push_back(std::move(poi));
     }
+    storyClassifyAllPois();
     logMsg("Loaded %zu POIs from %s", g_app.pois.size(), g_app.dataPath.c_str());
     return !g_app.pois.empty();
 }

@@ -1,5 +1,6 @@
 #include "types_data.h"
 #include "ui_menu.h"
+#include "story_sync.h"
 #include "tracker.h"
 
 #include <cstdio>
@@ -10,6 +11,16 @@ static const char* kTabNames[kTabCount] = {
     "MAP & MINIMAP", "MISSIONS", "SAFES & CODES", "NEARBY RADAR", "SETTINGS"
 };
 
+static uint32_t statusColor(PoiStatus st) {
+    switch (st) {
+        case PS_READY_NEAR: return 0x4ADE80FFu;
+        case PS_NEEDS_PREP: return 0xFBBF24FFu;
+        case PS_LOCKED:     return 0xF87171FFu;
+        case PS_DONE:       return 0x94A3B8FFu;
+        default:            return 0xCBD5E1FFu;
+    }
+}
+
 static void drawRowItem(float x, float y, float w, float h, bool sel, const char* left, const char* right,
                         uint32_t rightCol, uint32_t tagCol = 0) {
     drawRect(x, y, w, h - 0.004f, sel ? 0x26344DF0u : 0x111726D4u);
@@ -19,21 +30,25 @@ static void drawRowItem(float x, float y, float w, float h, bool sel, const char
     if (right && right[0]) drawText(right, x + w - 0.012f, y + 0.007f, 0.0165f, rightCol, 2);
 }
 
-static void formatPoiRow(int idx, char* left, size_t lcap, char* right, size_t rcap, uint32_t* rcol) {
+static void formatPoiRow(int idx, bool showStatusBadge, char* left, size_t lcap, char* right, size_t rcap, uint32_t* rcol) {
     const Poi& p = g_app.pois[idx];
-    const char* doneTag = p.completed ? "[DONE] " : "";
+    const PoiEval ev = evaluatePoi(idx);
     const char* actTag = (g_app.mission.state != MS_IDLE && g_app.mission.poiIndex == idx) ? "* " : "";
-    std::snprintf(left, lcap, "%s%s%.46s", actTag, doneTag, p.name.c_str());
+    std::snprintf(left, lcap, "%s%.46s", actTag, p.name.c_str());
 
     float d = g_app.playerValid ? dist2D(g_app.playerPos.x, g_app.playerPos.y, p.x, p.y) : 0.0f;
+    char distStr[24];
+    if (d >= 1000.0f) std::snprintf(distStr, sizeof(distStr), "%.1fkm", d / 1000.0f);
+    else std::snprintf(distStr, sizeof(distStr), "%.0fm", d);
+
     if (!p.code.empty()) {
-        std::snprintf(right, rcap, "CODE: %s  (%.0fm)", p.code.c_str(), d);
+        std::snprintf(right, rcap, "CODE: %s  (%s)", p.code.c_str(), distStr);
         *rcol = 0xFFD95AFFu;
-    } else if (d >= 1000.0f) {
-        std::snprintf(right, rcap, "%s  %.1fkm", kCategories[p.cat].name, d / 1000.0f);
-        *rcol = kCategories[p.cat].uiColor;
+    } else if (showStatusBadge) {
+        std::snprintf(right, rcap, "%s  %s", ev.badge, distStr);
+        *rcol = statusColor(ev.status);
     } else {
-        std::snprintf(right, rcap, "%s  %.0fm", kCategories[p.cat].name, d);
+        std::snprintf(right, rcap, "%s  %s", kCategories[p.cat].name, distStr);
         *rcol = kCategories[p.cat].uiColor;
     }
 }
@@ -52,19 +67,18 @@ static void getRowHelp(char* line1, size_t cap1, char* line2, size_t cap2) {
             std::snprintf(line1, cap1, "Choose icon style rendered on pause map and minimap.");
             std::snprintf(line2, cap2, "%s", iconStyleDesc(c.mapIconStyle));
         } else if (row == 2) {
+            std::snprintf(line1, cap1, "Filters map & minimap markers using your live Save Story Flow & Clock.");
+            std::snprintf(line2, cap2, "%s", mapStatusFilterDesc(c.mapStatusFilter));
+        } else if (row == 3) {
             std::snprintf(line1, cap1, "Radius around player for categories set to NEARBY mode.");
             std::snprintf(line2, cap2, "Current: %.0f m (150-3000m). Smaller = cleaner radar; larger = wider view.", c.scanRadius);
-        } else if (row == 3) {
+        } else if (row == 4) {
             std::snprintf(line1, cap1, "Maximum simultaneous map markers to keep radar clean & FPS smooth.");
             std::snprintf(line2, cap2, "Current: %d blips (20-140). Nearest side missions & safes are prioritized.", c.maxBlips);
-        } else if (row == 4) {
+        } else if (row == 5) {
             std::snprintf(line1, cap1, "Scans live world pickups via worldGetAll and pins them on minimap.");
             std::snprintf(line2, cap2, c.liveEntityRadar ? "ON: Shows green cash icons for live pickups within 220m."
                                                          : "OFF: Only shows curated map database POIs.");
-        } else if (row == 5) {
-            std::snprintf(line1, cap1, "Controls whether spots you marked Completed stay visible.");
-            std::snprintf(line2, cap2, c.showCompleted ? "ON: Completed spots still show on map and Nearby Radar."
-                                                       : "OFF: Completed spots are automatically hidden.");
         } else {
             int cat = row - 6;
             if (cat >= 0 && cat < kCatCount) {
@@ -74,24 +88,41 @@ static void getRowHelp(char* line1, size_t cap1, char* line2, size_t cap2) {
         }
     } else if (g_menu.tab == TAB_MISSIONS) {
         if (row == 0) {
+            std::snprintf(line1, cap1, "Filter missions by live save availability, trigger type, or Story Flow.");
+            std::snprintf(line2, cap2, "%s", missionFilterDesc(g_menu.missionFilter));
+        } else if (row == 1) {
             std::snprintf(line1, cap1, "Hold/Pause or Resume your active Journey target without losing it.");
             std::snprintf(line2, cap2, "PAUSED turns target blip grey & stops auto-drive; RESUME restores full tracking.");
-        } else if (row == 1) {
+        } else if (row == 2) {
             std::snprintf(line1, cap1, "Deactivate and clear the currently active Journey mission or waypoint.");
             std::snprintf(line2, cap2, "Removes target blip, stops auto-drive and hides the active HUD card.");
-        } else if (row == 2) {
+        } else if (row == 3) {
             std::snprintf(line1, cap1, "Engages AI Auto-Drive to your active target along Leonida roads.");
             std::snprintf(line2, cap2, "Requires being inside a vehicle; snaps to nearest road node & stops on arrival.");
-        } else if (row == 3) {
+        } else if (row == 4) {
             std::snprintf(line1, cap1, "Instantly teleports you (and your vehicle) safely to the active target.");
             std::snprintf(line2, cap2, "Automatically streams ground collision and lands safely on the surface.");
-        } else if (row == 4) {
+        } else if (row == 5) {
             std::snprintf(line1, cap1, "Marks the active target Completed and saves it to JourneyMod_progress.txt.");
-            std::snprintf(line2, cap2, "Completed targets stay checked off across sessions and disappear from radar.");
-        } else if (row - 5 >= 0 && row - 5 < static_cast<int>(g_menu.listIndices.size())) {
-            const Poi& p = g_app.pois[g_menu.listIndices[row - 5]];
-            std::snprintf(line1, cap1, "%.125s", p.desc.empty() ? p.subType.c_str() : p.desc.c_str());
-            std::snprintf(line2, cap2, "Coords (%.0f, %.0f) | [Enter/A]: Activate  [T/X]: Teleport  [G/Y]: Auto-Drive", p.x, p.y);
+            std::snprintf(line2, cap2, "Completed targets stay checked off across sessions and hide from radar.");
+        } else if (g_menu.missionFilter == MFILT_LIVE_FLOW) {
+            int fi = row - 6;
+            if (fi >= 0 && fi < static_cast<int>(g_flow.flowMissions.size())) {
+                const FlowEntry& fe = g_flow.flowMissions[fi];
+                std::snprintf(line1, cap1, "Live Save Node 0x%08X | %s | Chapter %d | %s",
+                              fe.node, fe.kind, fe.chapter,
+                              fe.selfStart ? "Auto-starts when node activates" : "Starts at map marker / contact");
+                std::snprintf(line2, cap2, fe.isActive
+                              ? "STATUS: ACTIVE / POSSIBLE NOW in your live save Story Flow."
+                              : "STATUS: ALREADY FINISHED in your live save Story Flow.");
+            }
+        } else if (row - 6 >= 0 && row - 6 < static_cast<int>(g_menu.listIndices.size())) {
+            int idx = g_menu.listIndices[row - 6];
+            const Poi& p = g_app.pois[idx];
+            const PoiEval ev = evaluatePoi(idx);
+            std::snprintf(line1, cap1, "%s  %s", ev.badge, ev.reason);
+            std::snprintf(line2, cap2, "[Enter/A]: Track  [P]: Prepare Cond.  [T/X]: Teleport  [G/Y]: Auto-Drive | %.45s",
+                          p.desc.c_str());
         }
     } else if (g_menu.tab == TAB_SAFES) {
         if (row == 0) {
@@ -99,20 +130,23 @@ static void getRowHelp(char* line1, size_t cap1, char* line2, size_t cap2) {
             std::snprintf(line2, cap2, c.safesWithCodeOnly ? "KNOWN CODES ONLY: Lists safes/doors with fixed static passwords."
                                                            : "ALL SAFES & VAULTS: Includes dynamic banks & environmental clue safes.");
         } else if (row - 1 >= 0 && row - 1 < static_cast<int>(g_menu.listIndices.size())) {
-            const Poi& p = g_app.pois[g_menu.listIndices[row - 1]];
+            int idx = g_menu.listIndices[row - 1];
+            const Poi& p = g_app.pois[idx];
+            const PoiEval ev = evaluatePoi(idx);
             if (!p.code.empty()) std::snprintf(line1, cap1, "CODE: %s | %.96s", p.code.c_str(), p.desc.c_str());
-            else std::snprintf(line1, cap1, "%.125s", p.desc.empty() ? "Dynamic vault or environmental clue safe." : p.desc.c_str());
+            else std::snprintf(line1, cap1, "%s %s", ev.badge, ev.reason);
             std::snprintf(line2, cap2, "Coords (%.0f, %.0f) | [Enter/A]: Track  [T/X]: Teleport  [G/Y]: Auto-Drive", p.x, p.y);
         }
     } else if (g_menu.tab == TAB_NEARBY) {
         if (row == 0) {
             std::snprintf(line1, cap1, "Filter the live distance-sorted Nearby Radar list (closest 60 spots).");
-            std::snprintf(line2, cap2, g_menu.nearbyFilter < 0 ? "ALL CATEGORIES: Shows every nearby hidden spot around you."
+            std::snprintf(line2, cap2, g_menu.nearbyFilter < 0 ? "ALL CATEGORIES: Respects Map Status Filter (hides Done/Locked by default)."
                                                                : kCategories[g_menu.nearbyFilter].desc);
         } else if (row - 1 >= 0 && row - 1 < static_cast<int>(g_menu.listIndices.size())) {
-            const Poi& p = g_app.pois[g_menu.listIndices[row - 1]];
-            std::snprintf(line1, cap1, "%s | %.98s", kCategories[p.cat].name, p.desc.empty() ? p.subType.c_str() : p.desc.c_str());
-            std::snprintf(line2, cap2, "Coords (%.0f, %.0f) | [Enter/A]: Activate  [T/X]: Teleport  [G/Y]: Auto-Drive", p.x, p.y);
+            int idx = g_menu.listIndices[row - 1];
+            const PoiEval ev = evaluatePoi(idx);
+            std::snprintf(line1, cap1, "%s | %s", kCategories[g_app.pois[idx].cat].name, ev.reason);
+            std::snprintf(line2, cap2, "[Enter/A]: Track  [P]: Prepare Cond.  [T/X]: Teleport  [G/Y]: Auto-Drive");
         }
     } else if (g_menu.tab == TAB_SETTINGS) {
         if (row == 0) {
@@ -134,10 +168,10 @@ static void getRowHelp(char* line1, size_t cap1, char* line2, size_t cap2) {
                                                             : "OFF: Keeps target active until you complete or deactivate it.");
         } else if (row == 5) {
             std::snprintf(line1, cap1, "Resets all Journey Mod settings back to clean recommended defaults.");
-            std::snprintf(line2, cap2, "Restores Thematic Icons, Entry-Mode Passwords, 450m radius & Active Beacons.");
+            std::snprintf(line2, cap2, "Restores Thematic Icons, Entry-Mode Passwords, Available-Only Map & 450m radius.");
         } else if (row == 6) {
             std::snprintf(line1, cap1, "Clears every spot marked Completed in JourneyMod_progress.txt.");
-            std::snprintf(line2, cap2, "Press Enter/A to reset all progress back to 0 completed.");
+            std::snprintf(line2, cap2, "Live Story Flow completions from your save remain detected automatically.");
         } else if (row == 7) {
             std::snprintf(line1, cap1, "Triggers ViceHook live hot-reload for all .asi plugins without restarting.");
             std::snprintf(line2, cap2, "Same as pressing Insert in-game; cleanly saves config & progress first.");
@@ -156,11 +190,17 @@ void menuDraw() {
     drawGradient(x, y, w, h, 0x090D18F4u, 0x0F1524F0u, 0, 0.012f, 0.0f);
     drawRect(x, y, w, 0.005f, 0xFF66B2FFu);
 
-    drawText("JOURNEY MOD  |  LEONIDA TRACKER & VAULT CODES", x + 0.018f, y + 0.015f, 0.023f, 0xFFFFFFFFu, 0);
-    char stat[112];
-    std::snprintf(stat, sizeof(stat), "POIs: %zu   Blips: %d/%d   Done: %zu",
-                  g_app.pois.size(), trackerActiveBlipCount(), g_app.cfg.maxBlips, g_app.completedIds.size());
-    drawText(stat, x + w - 0.018f, y + 0.019f, 0.0145f, 0x94A3B8FFu, 2);
+    drawText("JOURNEY MOD  |  LEONIDA TRACKER & VAULT CODES", x + 0.018f, y + 0.015f, 0.0225f, 0xFFFFFFFFu, 0);
+    char stat[128];
+    if (g_flow.valid) {
+        std::snprintf(stat, sizeof(stat), "Ch.%d | %02d:00 | %s | Flow:%d/%d | Blips:%d",
+                      g_flow.currentChapter, g_flow.clockHour, g_flow.inMission ? "In Mission" : "Free Roam",
+                      g_flow.activeCount, g_flow.finishedCount, trackerActiveBlipCount());
+    } else {
+        std::snprintf(stat, sizeof(stat), "POIs: %zu   Blips: %d/%d   Done: %zu",
+                      g_app.pois.size(), trackerActiveBlipCount(), g_app.cfg.maxBlips, g_app.completedIds.size());
+    }
+    drawText(stat, x + w - 0.018f, y + 0.019f, 0.014f, 0x7DD3FCFFu, 2);
 
     const float tabY = y + 0.053f, tabH = 0.036f;
     const float tabW = (w - 0.024f) / static_cast<float>(kTabCount);
@@ -177,8 +217,11 @@ void menuDraw() {
     const int maxVis = 14;
     int total = 0;
     if (g_menu.tab == TAB_MAP) total = 6 + kCatCount;
-    else if (g_menu.tab == TAB_MISSIONS) total = 5 + static_cast<int>(g_menu.listIndices.size());
-    else if (g_menu.tab == TAB_SAFES || g_menu.tab == TAB_NEARBY) total = 1 + static_cast<int>(g_menu.listIndices.size());
+    else if (g_menu.tab == TAB_MISSIONS) {
+        total = 6 + (g_menu.missionFilter == MFILT_LIVE_FLOW
+                     ? static_cast<int>(g_flow.flowMissions.size())
+                     : static_cast<int>(g_menu.listIndices.size()));
+    } else if (g_menu.tab == TAB_SAFES || g_menu.tab == TAB_NEARBY) total = 1 + static_cast<int>(g_menu.listIndices.size());
     else if (g_menu.tab == TAB_SETTINGS) total = 9;
 
     if (g_menu.sel < g_menu.scroll) g_menu.scroll = g_menu.sel;
@@ -200,10 +243,10 @@ void menuDraw() {
         if (g_menu.tab == TAB_MAP) {
             if (row == 0) { std::snprintf(lbuf, sizeof(lbuf), "Master Map & Minimap Tracker"); std::snprintf(rbuf, sizeof(rbuf), c.masterEnabled ? "ON" : "OFF"); rcol = c.masterEnabled ? 0x4ADE80FFu : 0xF87171FFu; }
             else if (row == 1) { std::snprintf(lbuf, sizeof(lbuf), "Map & Minimap Icon Style"); std::snprintf(rbuf, sizeof(rbuf), "< %s >", iconStyleName(c.mapIconStyle)); rcol = 0xFFD95AFFu; }
-            else if (row == 2) { std::snprintf(lbuf, sizeof(lbuf), "Nearby Scan Radius"); std::snprintf(rbuf, sizeof(rbuf), "< %.0f m >", c.scanRadius); }
-            else if (row == 3) { std::snprintf(lbuf, sizeof(lbuf), "Max Simultaneous Map Blips"); std::snprintf(rbuf, sizeof(rbuf), "< %d >", c.maxBlips); }
-            else if (row == 4) { std::snprintf(lbuf, sizeof(lbuf), "Live Pickup Radar (worldGetAll)"); std::snprintf(rbuf, sizeof(rbuf), c.liveEntityRadar ? "ON" : "OFF"); }
-            else if (row == 5) { std::snprintf(lbuf, sizeof(lbuf), "Show Completed / Found Spots"); std::snprintf(rbuf, sizeof(rbuf), c.showCompleted ? "ON" : "OFF"); }
+            else if (row == 2) { std::snprintf(lbuf, sizeof(lbuf), "Map Status Filter (Save & Clock)"); std::snprintf(rbuf, sizeof(rbuf), "< %s >", mapStatusFilterName(c.mapStatusFilter)); rcol = 0x4ADE80FFu; }
+            else if (row == 3) { std::snprintf(lbuf, sizeof(lbuf), "Nearby Scan Radius"); std::snprintf(rbuf, sizeof(rbuf), "< %.0f m >", c.scanRadius); }
+            else if (row == 4) { std::snprintf(lbuf, sizeof(lbuf), "Max Simultaneous Map Blips"); std::snprintf(rbuf, sizeof(rbuf), "< %d >", c.maxBlips); }
+            else if (row == 5) { std::snprintf(lbuf, sizeof(lbuf), "Live Pickup Radar (worldGetAll)"); std::snprintf(rbuf, sizeof(rbuf), c.liveEntityRadar ? "ON" : "OFF"); }
             else {
                 int cat = row - 6;
                 std::snprintf(lbuf, sizeof(lbuf), "Track: %s", kCategories[cat].name);
@@ -214,17 +257,27 @@ void menuDraw() {
         } else if (g_menu.tab == TAB_MISSIONS) {
             const bool hasM = (g_app.mission.state != MS_IDLE);
             if (row == 0) {
+                std::snprintf(lbuf, sizeof(lbuf), "Mission Filter (Live Save Data)");
+                std::snprintf(rbuf, sizeof(rbuf), "< %s >", missionFilterName(g_menu.missionFilter));
+                rcol = 0x7DD3FCFFu;
+            } else if (row == 1) {
                 std::snprintf(lbuf, sizeof(lbuf), g_app.mission.state == MS_PAUSED ? "Resume Held Mission" : "Hold / Pause Active Mission");
                 std::snprintf(rbuf, sizeof(rbuf), hasM ? (g_app.mission.state == MS_PAUSED ? "PAUSED -> RESUME" : "ACTIVE -> PAUSE") : "NONE");
                 rcol = 0xFFD95AFFu;
-            } else if (row == 1) { std::snprintf(lbuf, sizeof(lbuf), "Deactivate / Cancel Active Mission"); std::snprintf(rbuf, sizeof(rbuf), hasM ? "STOP" : "-"); rcol = 0xF87171FFu; }
-            else if (row == 2) { std::snprintf(lbuf, sizeof(lbuf), "Auto-Drive to Active Target"); std::snprintf(rbuf, sizeof(rbuf), hasM ? "DRIVE" : "-"); rcol = 0x4ADE80FFu; }
-            else if (row == 3) { std::snprintf(lbuf, sizeof(lbuf), "Teleport to Active Target"); std::snprintf(rbuf, sizeof(rbuf), hasM ? "GO NOW" : "-"); rcol = 0x5DD5F0FFu; }
-            else if (row == 4) { std::snprintf(lbuf, sizeof(lbuf), "Mark Active Target Completed"); std::snprintf(rbuf, sizeof(rbuf), hasM ? "COMPLETE" : "-"); rcol = 0x4ADE80FFu; }
-            else {
-                int idx = g_menu.listIndices[row - 5];
-                formatPoiRow(idx, lbuf, sizeof(lbuf), rbuf, sizeof(rbuf), &rcol);
-                tcol = kCategories[g_app.pois[idx].cat].uiColor;
+            } else if (row == 2) { std::snprintf(lbuf, sizeof(lbuf), "Deactivate / Cancel Active Mission"); std::snprintf(rbuf, sizeof(rbuf), hasM ? "STOP" : "-"); rcol = 0xF87171FFu; }
+            else if (row == 3) { std::snprintf(lbuf, sizeof(lbuf), "Auto-Drive to Active Target"); std::snprintf(rbuf, sizeof(rbuf), hasM ? "DRIVE" : "-"); rcol = 0x4ADE80FFu; }
+            else if (row == 4) { std::snprintf(lbuf, sizeof(lbuf), "Teleport to Active Target"); std::snprintf(rbuf, sizeof(rbuf), hasM ? "GO NOW" : "-"); rcol = 0x5DD5F0FFu; }
+            else if (row == 5) { std::snprintf(lbuf, sizeof(lbuf), "Mark Active Target Completed"); std::snprintf(rbuf, sizeof(rbuf), hasM ? "COMPLETE" : "-"); rcol = 0x4ADE80FFu; }
+            else if (g_menu.missionFilter == MFILT_LIVE_FLOW) {
+                const FlowEntry& fe = g_flow.flowMissions[row - 6];
+                std::snprintf(lbuf, sizeof(lbuf), "Ch.%d  %s  (%s)", fe.chapter, fe.title, fe.kind);
+                std::snprintf(rbuf, sizeof(rbuf), fe.isActive ? (fe.selfStart ? "[ACTIVE:AUTO]" : "[ACTIVE:MARKER]") : "[DONE:SAVE]");
+                rcol = fe.isActive ? 0x4ADE80FFu : 0x94A3B8FFu;
+                tcol = fe.isActive ? 0x4ADE80FFu : 0x64748BFFu;
+            } else {
+                int idx = g_menu.listIndices[row - 6];
+                formatPoiRow(idx, true, lbuf, sizeof(lbuf), rbuf, sizeof(rbuf), &rcol);
+                tcol = statusColor(evaluatePoi(idx).status);
             }
         } else if (g_menu.tab == TAB_SAFES) {
             if (row == 0) {
@@ -233,7 +286,7 @@ void menuDraw() {
                 rcol = 0xFFD95AFFu;
             } else {
                 int idx = g_menu.listIndices[row - 1];
-                formatPoiRow(idx, lbuf, sizeof(lbuf), rbuf, sizeof(rbuf), &rcol);
+                formatPoiRow(idx, false, lbuf, sizeof(lbuf), rbuf, sizeof(rbuf), &rcol);
                 tcol = 0xFFD147FFu;
             }
         } else if (g_menu.tab == TAB_NEARBY) {
@@ -243,7 +296,7 @@ void menuDraw() {
                 rcol = 0x5DD5F0FFu;
             } else {
                 int idx = g_menu.listIndices[row - 1];
-                formatPoiRow(idx, lbuf, sizeof(lbuf), rbuf, sizeof(rbuf), &rcol);
+                formatPoiRow(idx, true, lbuf, sizeof(lbuf), rbuf, sizeof(rbuf), &rcol);
                 tcol = kCategories[g_app.pois[idx].cat].uiColor;
             }
         } else if (g_menu.tab == TAB_SETTINGS) {
@@ -260,7 +313,6 @@ void menuDraw() {
         drawRowItem(rx, ry, rw, rowH, sel, lbuf, rbuf, rcol, tcol);
     }
 
-    // Two-line contextual description box for EVERY option and EVERY value
     char d1[200], d2[200];
     getRowHelp(d1, sizeof(d1), d2, sizeof(d2));
     const float footY = y + h - 0.098f;
@@ -269,8 +321,8 @@ void menuDraw() {
     drawText(d1, rx + 0.012f, footY + 0.007f, 0.0145f, 0xF8FAFCFFu, 0);
     drawText(d2, rx + 0.012f, footY + 0.032f, 0.0138f, 0x7DD3FCFFu, 0);
 
-    drawText("Q/E or LB/RB: Tabs  |  Arrows/D-Pad: Move & Change  |  Enter/A: Select  |  F8: Close  |  F9: Pause  |  F10: Go",
-             x + 0.018f, y + h - 0.027f, 0.0128f, 0x94A3B8FFu, 0);
+    drawText("Q/E or LB/RB: Tabs | Arrows/D-Pad: Move | Enter/A: Select | P: Prepare Cond. | T: Warp | G: Auto-Drive | F8: Close",
+             x + 0.018f, y + h - 0.027f, 0.0125f, 0x94A3B8FFu, 0);
 }
 
 }  // namespace jm

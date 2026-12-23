@@ -20,6 +20,14 @@
 
 ## Features
 
+- **Live Save & Story Flow Mission Intelligence (v1.1.0)**
+  - Reads your running save's live Story Flow (`getFlowState`, `getFlowActiveNodes`, `flow finished`) and in-game clock (`CLOCK::GET_CLOCK_HOURS`) to detect your current Chapter (`Ch. 1–5`), Free Roam vs In-Mission state, and completed missions automatically.
+  - Labels every mission with a color-coded live badge and exact reason:
+    - **`[GO NEAR]`** (Green): Unlocked in your current chapter and ready right now — simply approaching triggers it.
+    - **`[NIGHT ONLY]` / `[PHONE/SCAN]` / `[1-2 STARS]` / `[VAULT/STAFF]`** (Amber): Explains the exact condition required (e.g. nighttime `21:00–05:00`, WAiNK QR scan / phone call, or Capri wanted level) — press **`P`** in the menu to auto-prepare conditions (such as setting the clock to `22:00` Night) and activate!
+    - **`[LOCKED Ch.X]`** (Red): Locked until a later Story Chapter than your live save.
+    - **`[DONE:SAVE]`** (Grey): Already completed in your save's Story Flow or marked done.
+  - Filter both the **Missions** tab (`ALL` | `READY (GO NEAR)` | `NEEDS PREP` | `LOCKED` | `ALREADY DONE` | `LIVE SAVE STORY FLOW`) and the **Map & Minimap** (`AVAILABLE ONLY` | `GO NEAR NOW ONLY` | `NEEDS PREP ONLY` | `ALL`).
 - **Context-Aware Vault, Safe & Door Password Shower**
   - Default **`ENTRY MODE`** stays completely out of your way while exploring or driving — the gold keypad password overlay pops up automatically only when you stand right in front of a safe, vault, bunker, or keypad door and open the password/keypad entry mode (detected via scripted camera transition, scenario state, or interact press).
   - Switchable anytime in **Settings**: `ENTRY MODE` | `AT DOOR (<12m)` | `NEARBY (<65m)` | `OFF`.
@@ -67,6 +75,7 @@
 | Switch Tabs | `Q / E` or `Tab` | `LB / RB` (`L1 / R1`) |
 | Navigate & Adjust Values | `Arrow Keys` / `WASD` / `Numpad` | `D-Pad` |
 | Select / Activate / Toggle | `Enter` / `Space` / `Num 5` | `A` (`Cross`) |
+| Prepare Mission Condition (e.g. Set Night 22:00) | `P` | Menu > Missions |
 | Instant Teleport to Highlighted POI | `T` | `X` (`Square`) |
 | AI Auto-Drive to Highlighted POI | `G` | `Y` (`Triangle`) |
 | Hold / Pause or Resume Active Mission | `F9` | Pause > Settings > Journey Mod |

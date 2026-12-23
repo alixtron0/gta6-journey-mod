@@ -1,6 +1,7 @@
 #include "types_data.h"
 #include "tracker.h"
 #include "data_loader.h"
+#include "story_sync.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -174,10 +175,15 @@ static void refreshPoiBlips() {
 
     for (int i = 0; i < n; ++i) {
         const Poi& poi = g_app.pois[i];
-        if (poi.completed && !g_app.cfg.showCompleted) continue;
         if (g_app.mission.state != MS_IDLE && g_app.mission.poiIndex == i) continue;
         int mode = g_app.cfg.catMode[poi.cat];
         if (mode == MODE_OFF) continue;
+
+        const PoiEval ev = evaluatePoi(i);
+        const int sf = g_app.cfg.mapStatusFilter;
+        if (sf == MSFILT_INCOMPLETE && (ev.status == PS_DONE || ev.status == PS_LOCKED)) continue;
+        if (sf == MSFILT_READY_ONLY && ev.status != PS_READY_NEAR) continue;
+        if (sf == MSFILT_PREP_ONLY && ev.status != PS_NEEDS_PREP) continue;
 
         float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, poi.x, poi.y);
         if (mode == MODE_CLOSEST) {

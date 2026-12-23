@@ -4,6 +4,7 @@
 
 #include "types_data.h"
 #include "data_loader.h"
+#include "story_sync.h"
 #include "tracker.h"
 #include "mission_ctrl.h"
 #include "ui_hud.h"
@@ -154,6 +155,7 @@ static void scriptMain() {
         if (g_reqReload.exchange(false)) pluginsReload();
 
         menuProcessPending();
+        storySyncTick(false);
         trackerTick();
         missionTick();
         drawHudOverlays();

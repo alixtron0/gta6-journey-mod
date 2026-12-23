@@ -74,6 +74,8 @@ struct Poi {
     std::string subType;
     std::string code;
     std::string desc;
+    int reqChapter = 1;
+    int trigKind = 0;
     bool completed = false;
     int blipId = 0;
     uint32_t labelHash = 0;
@@ -106,6 +108,7 @@ struct Config {
     float scanRadius = 450.0f;
     int maxBlips = 50;
     int mapIconStyle = ICON_DISTINCT;
+    int mapStatusFilter = 0;  // MapStatusFilter: 0=Available Only, 1=Ready Near, 2=Needs Prep, 3=All
     bool showCompleted = false;
     bool liveEntityRadar = true;
     bool showHud = true;

@@ -1,6 +1,7 @@
 #include "types_data.h"
 #include "ui_menu.h"
 #include "data_loader.h"
+#include "story_sync.h"
 #include "mission_ctrl.h"
 #include "tracker.h"
 
@@ -27,7 +28,11 @@ MenuState g_menu;
 static int currentRowCount() {
     switch (g_menu.tab) {
         case TAB_MAP:      return 6 + kCatCount;
-        case TAB_MISSIONS: return 5 + static_cast<int>(g_menu.listIndices.size());
+        case TAB_MISSIONS:
+            if (g_menu.missionFilter == MFILT_LIVE_FLOW) {
+                return 6 + static_cast<int>(g_flow.flowMissions.size());
+            }
+            return 6 + static_cast<int>(g_menu.listIndices.size());
         case TAB_SAFES:    return 1 + static_cast<int>(g_menu.listIndices.size());
         case TAB_NEARBY:   return 1 + static_cast<int>(g_menu.listIndices.size());
         case TAB_SETTINGS: return 9;
@@ -40,9 +45,15 @@ void menuRebuildList() {
     g_menu.listDirty = false;
     const int n = static_cast<int>(g_app.pois.size());
 
-    if (g_menu.tab == TAB_MISSIONS) {
+    if (g_menu.tab == TAB_MISSIONS && g_menu.missionFilter != MFILT_LIVE_FLOW) {
         for (int i = 0; i < n; ++i) {
-            if (g_app.pois[i].cat == CAT_SIDE_MISSIONS) g_menu.listIndices.push_back(i);
+            if (g_app.pois[i].cat != CAT_SIDE_MISSIONS) continue;
+            PoiEval ev = evaluatePoi(i);
+            if (g_menu.missionFilter == MFILT_READY_NEAR && ev.status != PS_READY_NEAR) continue;
+            if (g_menu.missionFilter == MFILT_NEEDS_PREP && ev.status != PS_NEEDS_PREP) continue;
+            if (g_menu.missionFilter == MFILT_LOCKED && ev.status != PS_LOCKED) continue;
+            if (g_menu.missionFilter == MFILT_DONE && ev.status != PS_DONE) continue;
+            g_menu.listIndices.push_back(i);
         }
     } else if (g_menu.tab == TAB_SAFES) {
         for (int i = 0; i < n; ++i) {
@@ -54,8 +65,12 @@ void menuRebuildList() {
     } else if (g_menu.tab == TAB_NEARBY) {
         for (int i = 0; i < n; ++i) {
             const Poi& p = g_app.pois[i];
-            if (p.completed && !g_app.cfg.showCompleted) continue;
             if (g_menu.nearbyFilter >= 0 && p.cat != g_menu.nearbyFilter) continue;
+            PoiEval ev = evaluatePoi(i);
+            const int sf = g_app.cfg.mapStatusFilter;
+            if (sf == MSFILT_INCOMPLETE && (ev.status == PS_DONE || ev.status == PS_LOCKED)) continue;
+            if (sf == MSFILT_READY_ONLY && ev.status != PS_READY_NEAR) continue;
+            if (sf == MSFILT_PREP_ONLY && ev.status != PS_NEEDS_PREP) continue;
             g_menu.listIndices.push_back(i);
         }
     }
@@ -76,6 +91,7 @@ void menuRebuildList() {
 void menuOpen() {
     if (g_app.menuOpen) return;
     g_app.menuOpen = true;
+    storySyncTick(true);
     g_menu.listDirty = true;
     menuRebuildList();
     g_app.inputOwner = inputOwnerPush(g_app.self, "JourneyMod Menu", VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);
@@ -106,17 +122,22 @@ static void adjustRow(int delta, bool enterPressed) {
             c.mapIconStyle = s;
             g_app.blipsRebuild = true;
         } else if (g_menu.sel == 2) {
+            int sf = (c.mapStatusFilter + delta) % 4;
+            if (sf < 0) sf += 4;
+            c.mapStatusFilter = sf;
+            c.showCompleted = (sf == MSFILT_ALL);
+            g_app.blipsDirty = true;
+        } else if (g_menu.sel == 3) {
             c.scanRadius += delta * 150.0f;
             if (c.scanRadius < 150.0f) c.scanRadius = 3000.0f;
             if (c.scanRadius > 3000.0f) c.scanRadius = 150.0f;
             g_app.blipsDirty = true;
-        } else if (g_menu.sel == 3) {
+        } else if (g_menu.sel == 4) {
             c.maxBlips += delta * 10;
             if (c.maxBlips < 20) c.maxBlips = 140;
             if (c.maxBlips > 140) c.maxBlips = 20;
             g_app.blipsDirty = true;
-        } else if (g_menu.sel == 4) { c.liveEntityRadar = !c.liveEntityRadar; g_app.blipsDirty = true; }
-        else if (g_menu.sel == 5) { c.showCompleted = !c.showCompleted; g_app.blipsDirty = true; }
+        } else if (g_menu.sel == 5) { c.liveEntityRadar = !c.liveEntityRadar; g_app.blipsDirty = true; }
         else {
             int cat = g_menu.sel - 6;
             if (cat >= 0 && cat < kCatCount) {
@@ -128,14 +149,21 @@ static void adjustRow(int delta, bool enterPressed) {
         }
         saveConfig();
     } else if (g_menu.tab == TAB_MISSIONS) {
+        if (g_menu.sel == 0) {
+            int f = (g_menu.missionFilter + delta) % 6;
+            if (f < 0) f += 6;
+            g_menu.missionFilter = f;
+            g_menu.listDirty = true;
+            return;
+        }
         if (!enterPressed) return;
-        if (g_menu.sel == 0) g_menu.pending = {4, -1};
-        else if (g_menu.sel == 1) g_menu.pending = {5, -1};
-        else if (g_menu.sel == 2) g_menu.pending = {3, g_app.mission.poiIndex};
-        else if (g_menu.sel == 3) g_menu.pending = {2, g_app.mission.poiIndex};
-        else if (g_menu.sel == 4) g_menu.pending = {6, -1};
-        else {
-            int li = g_menu.sel - 5;
+        if (g_menu.sel == 1) g_menu.pending = {4, -1};
+        else if (g_menu.sel == 2) g_menu.pending = {5, -1};
+        else if (g_menu.sel == 3) g_menu.pending = {3, g_app.mission.poiIndex};
+        else if (g_menu.sel == 4) g_menu.pending = {2, g_app.mission.poiIndex};
+        else if (g_menu.sel == 5) g_menu.pending = {6, -1};
+        else if (g_menu.missionFilter != MFILT_LIVE_FLOW) {
+            int li = g_menu.sel - 6;
             if (li >= 0 && li < static_cast<int>(g_menu.listIndices.size())) {
                 g_menu.pending = {1, g_menu.listIndices[li]};
             }
@@ -226,11 +254,15 @@ void menuHandleKey(DWORD key, BOOL isUp) {
         adjustRow(1, true); return;
     }
     int poiIdx = -1;
-    if (g_menu.tab == TAB_MISSIONS && g_menu.sel >= 5) poiIdx = g_menu.listIndices[g_menu.sel - 5];
-    else if ((g_menu.tab == TAB_SAFES || g_menu.tab == TAB_NEARBY) && g_menu.sel >= 1) poiIdx = g_menu.listIndices[g_menu.sel - 1];
+    if (g_menu.tab == TAB_MISSIONS && g_menu.missionFilter != MFILT_LIVE_FLOW && g_menu.sel >= 6) {
+        poiIdx = g_menu.listIndices[g_menu.sel - 6];
+    } else if ((g_menu.tab == TAB_SAFES || g_menu.tab == TAB_NEARBY) && g_menu.sel >= 1) {
+        poiIdx = g_menu.listIndices[g_menu.sel - 1];
+    }
     if (poiIdx >= 0) {
         if (key == 'T' || key == VK_GAMEPAD_X) { g_menu.pending = {2, poiIdx}; return; }
         if (key == 'G' || key == VK_GAMEPAD_Y) { g_menu.pending = {3, poiIdx}; return; }
+        if (key == 'P') { g_menu.pending = {8, poiIdx}; return; }
     }
 }
 
@@ -257,8 +289,9 @@ void menuProcessPending() {
             break;
         case 4: togglePauseMission(); break;
         case 5: deactivateMission(); break;
-        case 6: completeMission(); break;
+        case 6: completeMission(); g_menu.listDirty = true; break;
         case 7: menuClose(); pluginsReload(); break;
+        case 8: preparePoiCondition(req.poiIndex); g_menu.listDirty = true; break;
     }
 }
 

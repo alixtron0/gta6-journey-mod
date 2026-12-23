@@ -1,5 +1,6 @@
 #include "types_data.h"
 #include "ui_menu.h"
+#include "ui_hud.h"
 #include "data_loader.h"
 #include "story_sync.h"
 #include "discovery.h"
@@ -36,7 +37,7 @@ static int currentRowCount() {
             return 6 + static_cast<int>(g_menu.listIndices.size());
         case TAB_SAFES:    return 1 + static_cast<int>(g_menu.listIndices.size());
         case TAB_NEARBY:   return 1 + static_cast<int>(g_menu.listIndices.size());
-        case TAB_SETTINGS: return 11;
+        case TAB_SETTINGS: return 12;
         default:           return 1;
     }
 }
@@ -95,7 +96,8 @@ void menuOpen() {
     storySyncTick(true);
     g_menu.listDirty = true;
     menuRebuildList();
-    g_app.inputOwner = inputOwnerPush(g_app.self, "JourneyMod Menu", VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);
+    // Only claim pad nav; WASD and mouse stay completely free while drawer is open
+    g_app.inputOwner = inputOwnerPush(g_app.self, "JourneyMod Menu", VH_BLOCK_PAD_NAV);
 }
 
 void menuClose() {
@@ -113,15 +115,44 @@ void menuToggle() {
     else menuOpen();
 }
 
+void menuBlockNavKeysThisFrame() {
+    if (!g_app.menuOpen) return;
+    static const int kNavKeys[] = {
+        VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK, VK_TAB, VK_ESCAPE,
+        VK_PRIOR, VK_NEXT, VK_NUMPAD2, VK_NUMPAD4, VK_NUMPAD5, VK_NUMPAD6, VK_NUMPAD8
+    };
+    for (int k : kNavKeys) blockGameKey(k);
+}
+
+static bool isSelectableItemRow() {
+    if (g_menu.tab == TAB_MISSIONS && g_menu.missionFilter != MFILT_LIVE_FLOW && g_menu.sel >= 6) return true;
+    if ((g_menu.tab == TAB_SAFES || g_menu.tab == TAB_NEARBY) && g_menu.sel >= 1) return true;
+    return false;
+}
+
+static void triggerRowAction(int isGuided, int idx) {
+    if (isGuided) {
+        if (g_menu.rowAction == ACT_TRACK) g_menu.pending = {9, idx};
+        else if (g_menu.rowAction == ACT_TELEPORT) g_menu.pending = {11, idx};
+        else if (g_menu.rowAction == ACT_AUTODRIVE) g_menu.pending = {12, idx};
+        else if (g_menu.rowAction == ACT_PREPARE) g_menu.pending = {10, idx};
+        return;
+    }
+    if (g_menu.rowAction == ACT_TRACK) g_menu.pending = {1, idx};
+    else if (g_menu.rowAction == ACT_TELEPORT) g_menu.pending = {2, idx};
+    else if (g_menu.rowAction == ACT_AUTODRIVE) g_menu.pending = {3, idx};
+    else if (g_menu.rowAction == ACT_PREPARE) g_menu.pending = {8, idx};
+}
+
 static void adjustRow(int delta, bool enterPressed) {
     Config& c = g_app.cfg;
     if (g_menu.tab == TAB_MAP) {
         if (g_menu.sel == 0) { c.masterEnabled = !c.masterEnabled; g_app.blipsDirty = true; }
         else if (g_menu.sel == 1) {
-            int s = (c.mapIconStyle + delta) % 3; if (s < 0) s += 3;
+            int s = (c.mapIconStyle + delta + 3) % 3;
             c.mapIconStyle = s; g_app.blipsRebuild = true;
         } else if (g_menu.sel == 2) {
-            int sf = (c.mapStatusFilter + delta) % 4; if (sf < 0) sf += 4;
+            int sf = (c.mapStatusFilter + delta + 4) % 4;
             c.mapStatusFilter = sf; c.showCompleted = (sf == MSFILT_ALL); g_app.blipsDirty = true;
         } else if (g_menu.sel == 3) {
             c.scanRadius += delta * 150.0f;
@@ -137,15 +168,19 @@ static void adjustRow(int delta, bool enterPressed) {
         else {
             int cat = g_menu.sel - 6;
             if (cat >= 0 && cat < kCatCount) {
-                int m = (c.catMode[cat] + delta) % 4; if (m < 0) m += 4;
-                c.catMode[cat] = m; g_app.blipsDirty = true;
+                c.catMode[cat] = (c.catMode[cat] + delta + 4) % 4;
+                g_app.blipsDirty = true;
             }
         }
         saveConfig();
     } else if (g_menu.tab == TAB_MISSIONS) {
         if (g_menu.sel == 0) {
-            int f = (g_menu.missionFilter + delta) % 7; if (f < 0) f += 7;
-            g_menu.missionFilter = f; g_menu.listDirty = true;
+            g_menu.missionFilter = (g_menu.missionFilter + delta + 7) % 7;
+            g_menu.listDirty = true;
+            return;
+        }
+        if (!enterPressed && isSelectableItemRow()) {
+            g_menu.rowAction = (g_menu.rowAction + delta + ACT_COUNT) % ACT_COUNT;
             return;
         }
         if (!enterPressed) return;
@@ -156,48 +191,49 @@ static void adjustRow(int delta, bool enterPressed) {
         else if (g_menu.sel == 5) g_menu.pending = {6, -1};
         else if (g_menu.missionFilter == MFILT_GUIDED) {
             int gi = g_menu.sel - 6;
-            if (gi >= 0 && gi < kGuidedJourneyCount) g_menu.pending = {9, gi};
+            if (gi >= 0 && gi < kGuidedJourneyCount) triggerRowAction(1, gi);
         } else if (g_menu.missionFilter != MFILT_LIVE_FLOW) {
             int li = g_menu.sel - 6;
-            if (li >= 0 && li < static_cast<int>(g_menu.listIndices.size())) g_menu.pending = {1, g_menu.listIndices[li]};
+            if (li >= 0 && li < static_cast<int>(g_menu.listIndices.size())) triggerRowAction(0, g_menu.listIndices[li]);
         }
-    } else if (g_menu.tab == TAB_SAFES) {
-        if (g_menu.sel == 0) { c.safesWithCodeOnly = !c.safesWithCodeOnly; g_menu.listDirty = true; saveConfig(); }
-        else if (enterPressed) {
-            int li = g_menu.sel - 1;
-            if (li >= 0 && li < static_cast<int>(g_menu.listIndices.size())) g_menu.pending = {1, g_menu.listIndices[li]};
-        }
-    } else if (g_menu.tab == TAB_NEARBY) {
+    } else if (g_menu.tab == TAB_SAFES || g_menu.tab == TAB_NEARBY) {
         if (g_menu.sel == 0) {
-            g_menu.nearbyFilter += delta;
-            if (g_menu.nearbyFilter < -1) g_menu.nearbyFilter = kCatCount - 1;
-            if (g_menu.nearbyFilter >= kCatCount) g_menu.nearbyFilter = -1;
+            if (g_menu.tab == TAB_SAFES) { c.safesWithCodeOnly = !c.safesWithCodeOnly; saveConfig(); }
+            else {
+                g_menu.nearbyFilter += delta;
+                if (g_menu.nearbyFilter < -1) g_menu.nearbyFilter = kCatCount - 1;
+                if (g_menu.nearbyFilter >= kCatCount) g_menu.nearbyFilter = -1;
+            }
             g_menu.listDirty = true;
-        } else if (enterPressed) {
-            int li = g_menu.sel - 1;
-            if (li >= 0 && li < static_cast<int>(g_menu.listIndices.size())) g_menu.pending = {1, g_menu.listIndices[li]};
+            return;
         }
+        if (!enterPressed) {
+            g_menu.rowAction = (g_menu.rowAction + delta + ACT_COUNT) % ACT_COUNT;
+            return;
+        }
+        int li = g_menu.sel - 1;
+        if (li >= 0 && li < static_cast<int>(g_menu.listIndices.size())) triggerRowAction(0, g_menu.listIndices[li]);
     } else if (g_menu.tab == TAB_SETTINGS) {
-        if (g_menu.sel == 0) { int m = (c.safePopupMode + delta) % 4; if (m < 0) m += 4; c.safePopupMode = m; }
-        else if (g_menu.sel == 1) { int d = (c.discoveryMode + delta) % 3; if (d < 0) d += 3; c.discoveryMode = d; }
-        else if (g_menu.sel == 2) {
-            c.discoveryRange += delta * 15.0f;
-            if (c.discoveryRange < 45.0f) c.discoveryRange = 160.0f;
-            if (c.discoveryRange > 160.0f) c.discoveryRange = 45.0f;
-        } else if (g_menu.sel == 3) c.showHud = !c.showHud;
-        else if (g_menu.sel == 4) { int b = (c.beaconMode + delta) % 3; if (b < 0) b += 3; c.beaconMode = b; }
-        else if (g_menu.sel == 5) {
+        if (g_menu.sel == 0) {
+            c.menuKeyPreset = (c.menuKeyPreset + delta + MKEY_COUNT) % MKEY_COUNT;
+            refreshInputClaims();
+        } else if (g_menu.sel == 1) c.safePopupMode = (c.safePopupMode + delta + 4) % 4;
+        else if (g_menu.sel == 2) c.showHud = !c.showHud;
+        else if (g_menu.sel == 3) c.showToasts = !c.showToasts;
+        else if (g_menu.sel == 4) c.discoveryMode = (c.discoveryMode + delta + 3) % 3;
+        else if (g_menu.sel == 5) c.beaconMode = (c.beaconMode + delta + 3) % 3;
+        else if (g_menu.sel == 6) {
             c.autoDriveSpeed += delta * 4.0f;
             if (c.autoDriveSpeed < 12.0f) c.autoDriveSpeed = 48.0f;
             if (c.autoDriveSpeed > 48.0f) c.autoDriveSpeed = 12.0f;
-        } else if (g_menu.sel == 6) c.autoCompleteOnArrive = !c.autoCompleteOnArrive;
-        else if (g_menu.sel == 7 && enterPressed) {
-            g_app.cfg = Config{}; g_app.blipsRebuild = true; saveConfig();
-            showNotification("Journey Mod: Recommended defaults restored");
-        } else if (g_menu.sel == 8 && enterPressed) {
-            resetProgress(); showNotification("Journey Mod: Completed progress reset");
-        } else if (g_menu.sel == 9 && enterPressed) g_menu.pending = {7, -1};
-        else if (g_menu.sel == 10 && enterPressed) { saveConfig(); showNotification("Journey Mod: Settings saved"); }
+        } else if (g_menu.sel == 7) c.autoCompleteOnArrive = !c.autoCompleteOnArrive;
+        else if (g_menu.sel == 8 && enterPressed) g_menu.pending = {13, -1};
+        else if (g_menu.sel == 9 && enterPressed) {
+            g_app.cfg = Config{}; g_app.blipsRebuild = true; refreshInputClaims(); saveConfig();
+            jmToast("Recommended defaults restored", 0xFFD95AFFu);
+        } else if (g_menu.sel == 10 && enterPressed) {
+            resetProgress(); jmToast("Completed progress cleared", 0xF87171FFu);
+        } else if (g_menu.sel == 11 && enterPressed) g_menu.pending = {7, -1};
         saveConfig();
     }
 }
@@ -206,36 +242,22 @@ void menuHandleKey(DWORD key, BOOL isUp) {
     if (!g_app.menuOpen || isUp) return;
     const int total = currentRowCount();
     if (key == VK_ESCAPE || key == VK_BACK || key == VK_GAMEPAD_B) { menuClose(); return; }
-    if (key == 'Q' || key == VK_GAMEPAD_LEFT_SHOULDER) {
-        g_menu.tab = (g_menu.tab - 1 + kTabCount) % kTabCount; g_menu.sel = 0; g_menu.scroll = 0; g_menu.listDirty = true; return;
-    }
-    if (key == 'E' || key == VK_TAB || key == VK_GAMEPAD_RIGHT_SHOULDER) {
-        g_menu.tab = (g_menu.tab + 1) % kTabCount; g_menu.sel = 0; g_menu.scroll = 0; g_menu.listDirty = true; return;
-    }
-    if (key == VK_UP || key == 'W' || key == VK_NUMPAD8 || key == VK_GAMEPAD_DPAD_UP) { g_menu.sel = (g_menu.sel - 1 + total) % total; return; }
-    if (key == VK_DOWN || key == 'S' || key == VK_NUMPAD2 || key == VK_GAMEPAD_DPAD_DOWN) { g_menu.sel = (g_menu.sel + 1) % total; return; }
-    if (key == VK_LEFT || key == 'A' || key == VK_NUMPAD4 || key == VK_GAMEPAD_DPAD_LEFT) { adjustRow(-1, false); return; }
-    if (key == VK_RIGHT || key == 'D' || key == VK_NUMPAD6 || key == VK_GAMEPAD_DPAD_RIGHT) { adjustRow(1, false); return; }
-    if (key == VK_RETURN || key == VK_SPACE || key == VK_NUMPAD5 || key == VK_GAMEPAD_A) { adjustRow(1, true); return; }
-
-    if (g_menu.tab == TAB_MISSIONS && g_menu.missionFilter == MFILT_GUIDED && g_menu.sel >= 6) {
-        int gi = g_menu.sel - 6;
-        if (gi >= 0 && gi < kGuidedJourneyCount) {
-            if (key == 'P') { g_menu.pending = {10, gi}; return; }
-            if (key == 'T' || key == VK_GAMEPAD_X) { g_menu.pending = {11, gi}; return; }
-            if (key == 'G' || key == VK_GAMEPAD_Y) { g_menu.pending = {12, gi}; return; }
-        }
+    if (key == VK_PRIOR || key == VK_GAMEPAD_LEFT_SHOULDER ||
+        (key == VK_TAB && (GetAsyncKeyState(VK_SHIFT) & 0x8000))) {
+        g_menu.tab = (g_menu.tab - 1 + kTabCount) % kTabCount;
+        g_menu.sel = 0; g_menu.scroll = 0; g_menu.listDirty = true;
         return;
     }
-
-    int poiIdx = -1;
-    if (g_menu.tab == TAB_MISSIONS && g_menu.missionFilter != MFILT_LIVE_FLOW && g_menu.sel >= 6) poiIdx = g_menu.listIndices[g_menu.sel - 6];
-    else if ((g_menu.tab == TAB_SAFES || g_menu.tab == TAB_NEARBY) && g_menu.sel >= 1) poiIdx = g_menu.listIndices[g_menu.sel - 1];
-    if (poiIdx >= 0) {
-        if (key == 'T' || key == VK_GAMEPAD_X) { g_menu.pending = {2, poiIdx}; return; }
-        if (key == 'G' || key == VK_GAMEPAD_Y) { g_menu.pending = {3, poiIdx}; return; }
-        if (key == 'P') { g_menu.pending = {8, poiIdx}; return; }
+    if (key == VK_TAB || key == VK_NEXT || key == VK_GAMEPAD_RIGHT_SHOULDER) {
+        g_menu.tab = (g_menu.tab + 1) % kTabCount;
+        g_menu.sel = 0; g_menu.scroll = 0; g_menu.listDirty = true;
+        return;
     }
+    if (key == VK_UP || key == VK_NUMPAD8 || key == VK_GAMEPAD_DPAD_UP) { g_menu.sel = (g_menu.sel - 1 + total) % total; return; }
+    if (key == VK_DOWN || key == VK_NUMPAD2 || key == VK_GAMEPAD_DPAD_DOWN) { g_menu.sel = (g_menu.sel + 1) % total; return; }
+    if (key == VK_LEFT || key == VK_NUMPAD4 || key == VK_GAMEPAD_DPAD_LEFT) { adjustRow(-1, false); return; }
+    if (key == VK_RIGHT || key == VK_NUMPAD6 || key == VK_GAMEPAD_DPAD_RIGHT) { adjustRow(1, false); return; }
+    if (key == VK_RETURN || key == VK_NUMPAD5 || key == VK_GAMEPAD_A) { adjustRow(1, true); return; }
 }
 
 void menuProcessPending() {
@@ -244,7 +266,7 @@ void menuProcessPending() {
     MenuActionReq req = g_menu.pending;
     g_menu.pending = {};
     switch (req.type) {
-        case 1: guidedStop(); activateMission(req.poiIndex); break;
+        case 1: guidedStop(); activateMission(req.poiIndex); menuClose(); break;
         case 2:
             if (g_guided.active && req.poiIndex < 0) { menuClose(); guidedTeleportStep(); }
             else if (req.poiIndex >= 0) {
@@ -265,11 +287,12 @@ void menuProcessPending() {
         case 5: if (g_guided.active) guidedStop(); else deactivateMission(); break;
         case 6: if (g_guided.active) guidedNextStep(); else { completeMission(); g_menu.listDirty = true; } break;
         case 7: menuClose(); pluginsReload(); break;
-        case 8: guidedStop(); preparePoiCondition(req.poiIndex); g_menu.listDirty = true; break;
-        case 9: guidedStart(req.poiIndex); break;
-        case 10: guidedStart(req.poiIndex); guidedPrepareStep(); break;
+        case 8: guidedStop(); preparePoiCondition(req.poiIndex); g_menu.listDirty = true; menuClose(); break;
+        case 9: guidedStart(req.poiIndex); menuClose(); break;
+        case 10: guidedStart(req.poiIndex); guidedPrepareStep(); menuClose(); break;
         case 11: guidedStart(req.poiIndex); menuClose(); guidedTeleportStep(); break;
         case 12: guidedStart(req.poiIndex); menuClose(); guidedAutoDriveStep(); break;
+        case 13: unstickPlayer(false); break;
     }
 }
 

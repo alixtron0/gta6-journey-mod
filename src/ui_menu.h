@@ -14,8 +14,17 @@ enum MenuTab : int {
     TAB_SETTINGS = 4
 };
 
+// Action executed when pressing Enter on a Journey / Mission / Safe / Nearby item
+enum RowActionMode : int {
+    ACT_TRACK     = 0,
+    ACT_TELEPORT  = 1,
+    ACT_AUTODRIVE = 2,
+    ACT_PREPARE   = 3,
+    ACT_COUNT     = 4
+};
+
 struct MenuActionReq {
-    int type = 0;  // 0 none, 1 activate, 2 teleport, 3 autodrive, 4 pause/resume, 5 deactivate, 6 complete, 7 reload, 8 prepare
+    int type = 0;
     int poiIndex = -1;
 };
 
@@ -23,8 +32,9 @@ struct MenuState {
     int tab = TAB_MAP;
     int sel = 0;
     int scroll = 0;
-    int missionFilter = 0;  // MissionFilter
-    int nearbyFilter = -1;  // -1 = All, 0..8 = specific category
+    int missionFilter = 0;
+    int nearbyFilter = -1;
+    int rowAction = ACT_TRACK;
     std::vector<int> listIndices;
     bool listDirty = true;
     MenuActionReq pending;
@@ -36,6 +46,7 @@ void menuOpen();
 void menuClose();
 void menuToggle();
 void menuRebuildList();
+void menuBlockNavKeysThisFrame();
 void menuHandleKey(DWORD key, BOOL isUp);
 void menuProcessPending();
 void menuDraw();

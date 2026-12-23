@@ -23,9 +23,9 @@ const char* discoveryModeName(int m) {
 
 const char* discoveryModeDesc(int m) {
     switch (m) {
-        case DISC_ALL_HIDDEN: return "ALL HIDDEN: Compact pill when passing hidden spots (']' Mark, '[' Skip).";
-        case DISC_HIGH_VALUE: return "HIGH VALUE: Compact pill only for Missions, Safes, Cars & Cards (']' Mark, '[' Skip).";
-        case DISC_OFF:        return "OFF (Recommended): Zero screen popups — hidden spots still show cleanly on minimap.";
+        case DISC_ALL_HIDDEN: return "ALL HIDDEN: Tiny bottom pill on hidden spots (Alt+N to mark).";
+        case DISC_HIGH_VALUE: return "HIGH VALUE: Tiny bottom pill for Missions, Safes, Cars & Cards (Alt+N to mark).";
+        case DISC_OFF:        return "OFF (Recommended): Zero popups — hidden spots already show on minimap.";
         default:              return "";
     }
 }
@@ -135,15 +135,15 @@ void drawDiscoveryAlert() {
     const char* dir = compassDir(dx, dy);
     const uint32_t accent = kCategories[poi.cat].uiColor;
 
-    // Minimal non-intrusive top-left pill
-    const float x = 0.018f, y = 0.024f, w = 0.240f, h = 0.056f;
-    drawRect(x, y, w, h, 0x090D18C8u);
+    // Minimal non-intrusive bottom-center pill
+    const float w = 0.27f, h = 0.044f;
+    const float x = 0.5f - w * 0.5f, y = 0.918f;
+    drawRect(x, y, w, h, 0x090D18CCu);
     drawRect(x, y, 0.0035f, h, accent);
 
     char line1[88];
-    std::snprintf(line1, sizeof(line1), "%.36s  (%.0fm %s)", poi.name.c_str(), dist, dir);
-    drawText(line1, x + 0.010f, y + 0.008f, 0.0145f, 0xFFFFFFFFu, 0);
-    drawText("] Mark on Map   [ Dismiss", x + 0.010f, y + 0.031f, 0.0122f, accent, 0);
+    std::snprintf(line1, sizeof(line1), "%.30s (%.0fm %s)  |  Alt+N: Mark", poi.name.c_str(), dist, dir);
+    drawText(line1, x + 0.010f, y + 0.013f, 0.0138f, 0xF8FAFCFFu, 0);
 }
 
 }  // namespace jm

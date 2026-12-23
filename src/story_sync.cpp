@@ -3,6 +3,7 @@
 #include "storylist.h"
 #include "data_loader.h"
 #include "mission_ctrl.h"
+#include "ui_hud.h"
 
 #include <algorithm>
 #include <cctype>
@@ -275,24 +276,21 @@ void preparePoiCondition(int poiIndex) {
     const Poi& poi = g_app.pois[poiIndex];
 
     if (ev.status == PS_LOCKED) {
-        char msg[160];
-        std::snprintf(msg, sizeof(msg), "Locked: %s needs Chapter %d (you are in Ch. %d)",
-                      poi.name.c_str(), ev.reqChapter, g_flow.currentChapter);
-        showNotification(msg);
+        char msg[120];
+        std::snprintf(msg, sizeof(msg), "Locked until Chapter %d (save is Ch.%d)", ev.reqChapter, g_flow.currentChapter);
+        jmToast(msg, 0xF87171FFu);
         return;
     }
     if (ev.trig == TRIG_NIGHT_ONLY && !(g_flow.clockHour >= 21 || g_flow.clockHour < 5)) {
         CLOCK::SET_CLOCK_TIME(22, 0, 0, FALSE);
         g_flow.clockHour = 22;
         activateMission(poiIndex);
-        showNotification("Journey Mod: Clock set to 22:00 (Night) & target activated!");
+        jmToast("Clock set to 22:00 (Night) & tracked", 0xFFD95AFFu);
         logMsg("Prepared Night condition (22:00) for %s", poi.name.c_str());
         return;
     }
     activateMission(poiIndex);
-    char msg[180];
-    std::snprintf(msg, sizeof(msg), "%s: %.120s", poi.name.c_str(), ev.reason);
-    showNotification(msg);
+    jmToast(poi.name.c_str(), 0x5DD5F0FFu);
 }
 
 const char* missionFilterName(int f) {

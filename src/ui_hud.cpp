@@ -5,8 +5,35 @@
 
 #include <cmath>
 #include <cstdio>
+#include <string>
 
 namespace jm {
+
+static std::string g_toastText;
+static uint32_t g_toastAccent = 0x5DD5F0FFu;
+static uint64_t g_toastUntilMs = 0;
+
+void jmToast(const char* text, uint32_t accent, uint64_t durationMs) {
+    if (!text || !text[0] || !g_app.cfg.showToasts) return;
+    g_toastText = text;
+    g_toastAccent = accent;
+    g_toastUntilMs = GetTickCount64() + durationMs;
+}
+
+static void drawInlineToast() {
+    if (g_toastText.empty() || !g_app.cfg.showToasts) return;
+    const uint64_t now = GetTickCount64();
+    if (now >= g_toastUntilMs) { g_toastText.clear(); return; }
+
+    float tw = getTextWidth(g_toastText.c_str(), 0.014f);
+    if (tw < 0.12f) tw = 0.12f;
+    if (tw > 0.34f) tw = 0.34f;
+    const float w = tw + 0.024f, h = 0.034f;
+    const float x = 0.982f - w, y = 0.926f;
+    drawRect(x, y, w, h, 0x090D18D4u);
+    drawRect(x, y, 0.0035f, h, g_toastAccent);
+    drawText(g_toastText.c_str(), x + 0.011f, y + 0.008f, 0.014f, 0xF1F5F9FFu, 0);
+}
 
 static bool projectWorldToScreen(float wx, float wy, float wz, float* sx, float* sy) {
     alignas(16) float outX[4] = {};
@@ -163,6 +190,7 @@ void drawHudOverlays() {
     drawSafePasswordPopup();
     if (g_guided.active) drawGuidedJourneyHud();
     else drawActiveMissionHud();
+    drawInlineToast();
 }
 
 }  // namespace jm

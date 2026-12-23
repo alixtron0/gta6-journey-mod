@@ -92,6 +92,15 @@ struct ActiveMission {
     uint64_t pauseBeginMs = 0;
 };
 
+enum MenuKeyPreset : int {
+    MKEY_ALT_J = 0,
+    MKEY_F11   = 1,
+    MKEY_F12   = 2,
+    MKEY_HOME  = 3,
+    MKEY_ALT_M = 4,
+    MKEY_COUNT = 5
+};
+
 struct Config {
     bool masterEnabled = true;
     int catMode[kCatCount] = {
@@ -112,6 +121,7 @@ struct Config {
     bool showCompleted = false;
     bool liveEntityRadar = true;
     bool showHud = true;
+    bool showToasts = true;
     int beaconMode = BEACON_OFF;
     int safePopupMode = SAFE_POPUP_ENTRY;
     int discoveryMode = 2;       // 0=All Hidden, 1=High Value, 2=Off (quiet minimap-only default)
@@ -119,9 +129,7 @@ struct Config {
     float autoDriveSpeed = 24.0f;
     bool autoCompleteOnArrive = false;
     bool safesWithCodeOnly = true;
-    int menuKey = VK_F8;
-    int pauseKey = VK_F9;
-    int goKey = VK_F10;
+    int menuKeyPreset = MKEY_ALT_J;
 };
 
 struct AppState {
@@ -168,6 +176,9 @@ const char* iconStyleName(int m);
 const char* iconStyleDesc(int m);
 const char* beaconModeName(int m);
 const char* beaconModeDesc(int m);
+const char* menuKeyPresetName(int p);
+const char* menuKeyPresetDesc(int p);
+void refreshInputClaims();
 float dist2D(float x1, float y1, float x2, float y2);
 const char* compassDir(float dx, float dy);
 

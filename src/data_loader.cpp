@@ -131,6 +131,28 @@ const char* beaconModeDesc(int m) {
     }
 }
 
+const char* menuKeyPresetName(int p) {
+    switch (p) {
+        case MKEY_ALT_J: return "Alt + J";
+        case MKEY_F11:   return "F11";
+        case MKEY_F12:   return "F12";
+        case MKEY_HOME:  return "Home";
+        case MKEY_ALT_M: return "Alt + M";
+        default:         return "Alt + J";
+    }
+}
+
+const char* menuKeyPresetDesc(int p) {
+    switch (p) {
+        case MKEY_ALT_J: return "Alt+J (Recommended): Zero conflict with VODKA, Kerosene (F4), SaveManager & GTA VI.";
+        case MKEY_F11:   return "F11: Clean single-key toggle, unused by VODKA, larp, VIctory & darner.";
+        case MKEY_F12:   return "F12: Clean single-key toggle (note: Steam overlay uses F12 if enabled).";
+        case MKEY_HOME:  return "Home: Clean single-key toggle away from gameplay & F-keys.";
+        case MKEY_ALT_M: return "Alt+M: Map/Missions combo, zero conflict with VODKA or trainers.";
+        default:         return "";
+    }
+}
+
 float dist2D(float x1, float y1, float x2, float y2) {
     const float dx = x2 - x1;
     const float dy = y2 - y1;
@@ -200,6 +222,7 @@ void loadConfig() {
     c.showCompleted = (c.mapStatusFilter == MSFILT_ALL);
     c.liveEntityRadar = GetPrivateProfileIntA("General", "live_entity_radar", 1, p) != 0;
     c.showHud = GetPrivateProfileIntA("HUD", "show_hud", 1, p) != 0;
+    c.showToasts = GetPrivateProfileIntA("HUD", "show_toasts", 1, p) != 0;
     c.beaconMode = GetPrivateProfileIntA("HUD", "beacon_mode", BEACON_OFF, p);
     if (c.beaconMode < 0 || c.beaconMode > BEACON_ALL_NEARBY) c.beaconMode = BEACON_OFF;
     c.safePopupMode = GetPrivateProfileIntA("HUD", "safe_popup_mode", SAFE_POPUP_ENTRY, p);
@@ -212,6 +235,8 @@ void loadConfig() {
     c.autoDriveSpeed = static_cast<float>(GetPrivateProfileIntA("Mission", "autodrive_speed", 24, p));
     c.autoCompleteOnArrive = GetPrivateProfileIntA("Mission", "auto_complete_arrive", 0, p) != 0;
     c.safesWithCodeOnly = GetPrivateProfileIntA("Menu", "safes_code_only", 1, p) != 0;
+    c.menuKeyPreset = GetPrivateProfileIntA("Menu", "menu_key_preset", MKEY_ALT_J, p);
+    if (c.menuKeyPreset < 0 || c.menuKeyPreset >= MKEY_COUNT) c.menuKeyPreset = MKEY_ALT_J;
 
     for (int i = 0; i < kCatCount; ++i) {
         char key[32];
@@ -239,6 +264,7 @@ void saveConfig() {
     wi("General", "show_completed", c.showCompleted ? 1 : 0);
     wi("General", "live_entity_radar", c.liveEntityRadar ? 1 : 0);
     wi("HUD", "show_hud", c.showHud ? 1 : 0);
+    wi("HUD", "show_toasts", c.showToasts ? 1 : 0);
     wi("HUD", "beacon_mode", c.beaconMode);
     wi("HUD", "safe_popup_mode", c.safePopupMode);
     wi("HUD", "discovery_mode", c.discoveryMode);
@@ -246,6 +272,7 @@ void saveConfig() {
     wi("Mission", "autodrive_speed", static_cast<int>(c.autoDriveSpeed));
     wi("Mission", "auto_complete_arrive", c.autoCompleteOnArrive ? 1 : 0);
     wi("Menu", "safes_code_only", c.safesWithCodeOnly ? 1 : 0);
+    wi("Menu", "menu_key_preset", c.menuKeyPreset);
     for (int i = 0; i < kCatCount; ++i) {
         char key[32];
         std::snprintf(key, sizeof(key), "cat_%d", i);

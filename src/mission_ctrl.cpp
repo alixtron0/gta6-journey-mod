@@ -4,6 +4,7 @@
 #include "tracker.h"
 #include "journey_guide.h"
 #include "ui_menu.h"
+#include "ui_hud.h"
 
 #include <cstdio>
 
@@ -67,7 +68,7 @@ void unstickPlayer(bool silent) {
         TASK::CLEAR_PED_TASKS_IMMEDIATELY(me, FALSE, FALSE);
         PLAYER::RESET_PLAYER_INPUT_GAIT(PLAYER::GET_PLAYER_INDEX());
     }
-    if (!silent) showNotification("Journey Mod: Player control freed");
+    if (!silent) jmToast("Player control freed", 0x4ADE80FFu);
     logMsg("unstickPlayer executed (silent=%d)", silent ? 1 : 0);
 }
 
@@ -96,7 +97,7 @@ void pauseMission() {
     if (g_app.mission.poiIndex >= 0 && g_app.mission.poiIndex < static_cast<int>(g_app.pois.size())) {
         createMissionBlip(g_app.pois[g_app.mission.poiIndex], true);
     }
-    showNotification("Journey Mission: HELD / PAUSED");
+    jmToast("Journey paused", 0xFFD95AFFu);
     logMsg("Paused active mission");
 }
 
@@ -110,7 +111,7 @@ void resumeMission() {
     if (g_app.mission.poiIndex >= 0 && g_app.mission.poiIndex < static_cast<int>(g_app.pois.size())) {
         createMissionBlip(g_app.pois[g_app.mission.poiIndex], false);
     }
-    showNotification("Journey Mission: RESUMED");
+    jmToast("Journey resumed", 0x4ADE80FFu);
     logMsg("Resumed active mission");
 }
 
@@ -125,7 +126,7 @@ void deactivateMission() {
     removeMissionBlip();
     g_app.mission = ActiveMission{};
     g_app.blipsDirty = true;
-    showNotification("Journey Mission: Deactivated");
+    jmToast("Journey stopped", 0x94A3B8FFu);
     logMsg("Deactivated active mission");
 }
 
@@ -138,8 +139,8 @@ void completeMission() {
         g_app.completedIds.insert(poi.id);
         saveProgress();
         char msg[192];
-        std::snprintf(msg, sizeof(msg), "Completed: %s", poi.name.c_str());
-        showNotification(msg);
+        std::snprintf(msg, sizeof(msg), "Completed: %.40s", poi.name.c_str());
+        jmToast(msg, 0x4ADE80FFu);
         logMsg("Completed POI: [%s] %s", poi.id.c_str(), poi.name.c_str());
     }
     stopAutoDrive();
@@ -187,13 +188,13 @@ void teleportToPoi(int poiIndex) {
     ENTITY::SET_ENTITY_COORDS(target, land, FALSE, FALSE, FALSE, TRUE, 0.0f);
     ENTITY::FREEZE_ENTITY_POSITION(target, FALSE);
 
-    char msg[192];
+    char msg[160];
     if (!poi.code.empty()) {
-        std::snprintf(msg, sizeof(msg), "Arrived: %s | CODE: %s", poi.name.c_str(), poi.code.c_str());
+        std::snprintf(msg, sizeof(msg), "%.34s | Code: %s", poi.name.c_str(), poi.code.c_str());
     } else {
-        std::snprintf(msg, sizeof(msg), "Teleported to: %s", poi.name.c_str());
+        std::snprintf(msg, sizeof(msg), "Teleported: %.38s", poi.name.c_str());
     }
-    showNotification(msg);
+    jmToast(msg, 0x5DD5F0FFu);
     logMsg("Teleported to %s (%.1f, %.1f, %.1f)", poi.name.c_str(), land.x, land.y, land.z);
 }
 
@@ -203,14 +204,14 @@ void autoDriveToPoi(int poiIndex) {
     if (!me.valid()) return;
     Vehicle veh = PED::GET_VEHICLE_PED_IS_USING(me, FALSE);
     if (!veh.valid()) {
-        showNotification("Journey Mod: Get in a vehicle for Auto-Drive (or use Teleport)");
+        jmToast("Get in a vehicle for Auto-Drive", 0xFBBF24FFu);
         return;
     }
 
     const Poi& poi = g_app.pois[poiIndex];
     if (dist2D(g_app.playerPos.x, g_app.playerPos.y, poi.x, poi.y) < 30.0f) {
         stopAutoDrive();
-        showNotification("Journey Mod: Already right at destination!");
+        jmToast("Already at destination (<30m)", 0x4ADE80FFu);
         return;
     }
     Vector3 dest{poi.x, poi.y, g_app.playerPos.z, 0.0f};
@@ -223,7 +224,7 @@ void autoDriveToPoi(int poiIndex) {
 
     TASK::TASK_VEHICLE_DRIVE_TO_COORD(me, veh, dest, g_app.cfg.autoDriveSpeed, 0, 0, 0x104087, 10.0f, -1.f);
     g_app.mission.autoDriving = true;
-    showNotification("Journey Mod: Auto-Drive engaged (F9 to pause/stop)");
+    jmToast("Auto-Drive ON (WASD cancels anytime)", 0x4ADE80FFu);
     logMsg("Auto-drive started toward %s (%.1f, %.1f)", poi.name.c_str(), dest.x, dest.y);
 }
 

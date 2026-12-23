@@ -79,34 +79,32 @@
 
 ---
 
-## Controls & Hotkeys
+## Controls & Hotkeys (Zero Conflict with VODKA, larp, Kerosene & SaveManager)
 
 | Action | Keyboard | Controller (Xbox / PlayStation) |
 | :--- | :--- | :--- |
-| Open / Close Journey Menu | `F8` | `LB + D-Pad Up` (`L1 + Up`) |
-| Switch Tabs | `Q / E` or `Tab` | `LB / RB` (`L1 / R1`) |
-| Navigate & Adjust Values | `Arrow Keys` / `WASD` / `Numpad` | `D-Pad` |
-| Select / Activate / Toggle | `Enter` / `Space` / `Num 5` | `A` (`Cross`) |
-| Mark / Skip Optional Discovery Pill | `]` / `[` | — |
-| Emergency Unstick / Free Player Control | `F11` | — |
-| Next / Previous Step in Guided Journey | `PageDown` / `PageUp` | Menu > Missions |
-| Prepare Mission Condition (e.g. Set Night 22:00) | `P` | Menu > Missions |
-| Instant Teleport to Highlighted POI | `T` | `X` (`Square`) |
-| AI Auto-Drive to Highlighted POI | `G` | `Y` (`Triangle`) |
-| Hold / Pause or Resume Active Mission | `F9` | Pause > Settings > Journey Mod |
-| Quick Go (Auto-Drive in Car / Teleport On Foot) | `F10` | Menu > Missions |
-| Hot-Reload Plugin (Without Restarting Game) | `Insert` | Menu > Settings > Hot-Reload |
+| Open / Close Sleek Side Drawer | `Alt + J` *(switchable to `F11` / `F12` / `Home` / `Alt + M` in Settings)* | `LB + D-Pad Up` (`L1 + Up`) |
+| Navigate Rows (WASD stays free!) | `Up / Down` or `Numpad 8 / 2` | `D-Pad Up / Down` |
+| Adjust Value or Pick Action (`Track` / `Teleport` / `Auto-Drive` / `Set Night`) | `Left / Right` or `Numpad 4 / 6` | `D-Pad Left / Right` |
+| Run Action / Select (auto-closes drawer) | `Enter` or `Numpad 5` | `A` (`Cross`) |
+| Switch Tabs (`MAP` / `JOURNEYS` / `SAFES` / `NEARBY` / `SETTINGS`) | `Tab` / `Shift+Tab` (or `PgUp / PgDn`) | `LB / RB` (`L1 / R1`) |
+| Close Drawer | `Esc` / `Backspace` / `Alt + J` | `B` (`Circle`) |
+| Pause / Resume Active Journey | `Alt + K` | Pause > Settings > Journey Mod |
+| Next Step in Active Guided Journey | `Alt + L` | Drawer > Journeys |
+| Free Player Control / Cancel Auto-Drive | `Alt + U` *(or tap `W/A/S/D` during Auto-Drive)* | Drawer > Settings |
+| Mark Optional Discovery Pill *(if enabled)* | `Alt + N` | — |
+| Hot-Reload Plugin (Without Restarting Game) | `Insert` | Drawer > Settings > Hot-Reload |
 
 ---
 
 ## Installation
 
 1. Install [**ViceHook**](https://github.com/0x000NULL/vicehook/releases) (`0.29.2` or newer) for your GTA VI runner (VODKA, larp, VIctory, or darner).
-2. Download the latest `JourneyMod-v1.3.0.zip` from [**Releases**](https://github.com/alixtron0/gta6-journey-mod/releases/latest).
+2. Download the latest `JourneyMod-v1.4.0.zip` from [**Releases**](https://github.com/alixtron0/gta6-journey-mod/releases/latest).
 3. Extract everything (`JourneyMod.asi`, `JourneyMod\`, and `loose\JourneyMod\stream\journeymod_icons.ztd`) directly into your runner's `mods\` directory (e.g. `%LOCALAPPDATA%\VODKA\mods\`).
 4. *(Recommended for the 11 bespoke custom icons)* Install [**`vicerpf_mods.dll`**](https://github.com/0x000NULL/vicerpf-modloader/releases) (`0.2.1+`) into the same `mods\` folder so GTA VI streams `loose\JourneyMod\stream\journeymod_icons.ztd`. Without it, Journey Mod still automatically renders unique non-dot icons on both map and minimap!
 5. Start GTA VI — or if the game is already open, press **`Insert`** to hot-reload live.
-6. Press **`F8`** to open Journey Mod.
+6. Press **`Alt + J`** to open the sleek left-side Journey Mod drawer (switchable anytime in Settings to `F11`, `F12`, `Home`, or `Alt + M`).
 
 ---
 

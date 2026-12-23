@@ -5,6 +5,7 @@
 #include "mission_ctrl.h"
 #include "data_loader.h"
 #include "tracker.h"
+#include "ui_hud.h"
 
 #include <algorithm>
 #include <cmath>
@@ -208,11 +209,12 @@ void guidedStart(int defIndex) {
 
     if (g_guided.steps.empty()) {
         g_guided.active = false;
-        showNotification("Journey Mod: No coordinates found for this journey");
+        jmToast("No coordinates found for journey", 0xF87171FFu);
         return;
     }
 
     refreshGuidedBlips();
+    jmToast(def.name, 0xFF66B2FFu);
     logMsg("Started Guided Journey '%s' (%zu steps)", def.name, g_guided.steps.size());
 }
 
@@ -224,7 +226,7 @@ void guidedNextStep() {
         g_guided.arrivalNotified = false;
         refreshGuidedBlips();
     } else {
-        showNotification("Guided Journey complete!");
+        jmToast("Guided Journey complete!", 0x4ADE80FFu);
         guidedStop();
     }
 }
@@ -242,7 +244,7 @@ void guidedPauseToggle() {
     g_guided.paused = !g_guided.paused;
     if (g_guided.paused) stopAutoDrive();
     refreshGuidedBlips();
-    showNotification(g_guided.paused ? "Guided Journey: PAUSED / HELD" : "Guided Journey: RESUMED");
+    jmToast(g_guided.paused ? "Journey paused" : "Journey resumed", 0xFFD95AFFu);
 }
 
 void guidedStop() {
@@ -250,7 +252,7 @@ void guidedStop() {
     stopAutoDrive();
     clearGuidedBlips();
     g_guided = ActiveGuidedJourney{};
-    showNotification("Guided Journey: Stopped");
+    jmToast("Journey stopped", 0x94A3B8FFu);
 }
 
 void guidedPrepareStep() {
@@ -259,7 +261,7 @@ void guidedPrepareStep() {
     if (st.needsNight || kGuidedJourneys[g_guided.defIndex].needsNight) {
         CLOCK::SET_CLOCK_TIME(22, 0, 0, FALSE);
         g_flow.clockHour = 22;
-        showNotification("Journey Mod: Clock set to 22:00 (Night)");
+        jmToast("Clock set to 22:00 (Night)", 0xFFD95AFFu);
     }
 }
 
@@ -299,7 +301,7 @@ void guidedAutoDriveStep() {
     const auto& st = g_guided.steps[g_guided.stepIndex];
     if (dist2D(g_app.playerPos.x, g_app.playerPos.y, st.x, st.y) < 30.0f) {
         stopAutoDrive();
-        showNotification("Journey Mod: Already right at current step!");
+        jmToast("Already at step (<30m)", 0x4ADE80FFu);
         return;
     }
     Ped me = PLAYER::PLAYER_PED_ID();
@@ -314,7 +316,7 @@ void guidedAutoDriveStep() {
     }
     TASK::TASK_VEHICLE_DRIVE_TO_COORD(me, veh, dest, g_app.cfg.autoDriveSpeed, 0, 0, 0x104087, 10.0f, -1.0f);
     g_guided.autoDriving = true;
-    showNotification("Auto-Drive started (press W/A/S/D or F9 anytime to take control)");
+    jmToast("Auto-Drive ON (WASD cancels anytime)", 0x4ADE80FFu);
 }
 
 void guidedTick() {

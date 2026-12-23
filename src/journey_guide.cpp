@@ -109,15 +109,7 @@ GuidedEval evaluateGuidedJourney(int defIndex) {
     const auto& def = kGuidedJourneys[defIndex];
 
     if (g_flow.valid && def.storyTitle && def.storyTitle[0]) {
-        int matched = 0, fin = 0, act = 0;
-        for (const StoryMission& m : kStory) {
-            if (m.title && std::strcmp(m.title, def.storyTitle) == 0) {
-                ++matched;
-                if (g_flow.finishedNodes.count(m.node)) ++fin;
-                if (g_flow.activeNodes.count(m.node)) ++act;
-            }
-        }
-        if (matched > 0 && fin > 0 && act == 0) {
+        if (storyTitleDone(def.storyTitle)) {
             ev.status = PS_DONE;
             std::snprintf(ev.badge, sizeof(ev.badge), "[DONE:SAVE]");
             std::snprintf(ev.reason, sizeof(ev.reason), "Already finished in your live save Story Flow!");

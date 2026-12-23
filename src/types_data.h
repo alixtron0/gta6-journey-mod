@@ -122,6 +122,7 @@ struct Config {
     bool liveEntityRadar = true;
     bool showHud = true;
     bool showToasts = true;
+    bool listShowDone = true;
     int beaconMode = BEACON_OFF;
     int safePopupMode = SAFE_POPUP_ENTRY;
     int discoveryMode = 2;       // 0=All Hidden, 1=High Value, 2=Off (quiet minimap-only default)
@@ -145,6 +146,7 @@ struct AppState {
     std::vector<Poi> pois;
     std::unordered_set<std::string> completedIds;
     ActiveMission mission;
+    std::unordered_set<std::string> forcedIds;
 
     Vector3 playerPos{};
     float playerHeading = 0.0f;

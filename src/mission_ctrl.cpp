@@ -122,6 +122,8 @@ void togglePauseMission() {
 
 void deactivateMission() {
     if (g_app.mission.state == MS_IDLE) return;
+    if (g_app.mission.poiIndex >= 0 && g_app.mission.poiIndex < static_cast<int>(g_app.pois.size()))
+        g_app.forcedIds.erase(g_app.pois[g_app.mission.poiIndex].id);
     stopAutoDrive();
     removeMissionBlip();
     g_app.mission = ActiveMission{};

@@ -146,10 +146,18 @@ void storySyncTick(bool force) {
     }
     g_flow.activeCount = static_cast<int>(g_flow.activeNodes.size());
 
-    static char finBuf[65536];
+    static char finBuf[262144];
     finBuf[0] = '\0';
-    if (flowRun("finished 5000", finBuf, sizeof(finBuf)) != 0) {
+    if (flowRun("finished 30000", finBuf, sizeof(finBuf)) != 0) {
         parseHexIdsInto(finBuf, g_flow.finishedNodes);
+        static bool loggedTrunc = false;
+        const char* cut = std::strstr(finBuf, "(listed ");
+        if (cut && !loggedTrunc) {
+            loggedTrunc = true;
+            char line[96];
+            std::snprintf(line, sizeof(line), "%.90s", cut);
+            logMsg("Story flow finished list was cut: %s", line);
+        }
     }
     g_flow.finishedCount = static_cast<int>(g_flow.finishedNodes.size());
 
@@ -177,6 +185,28 @@ void storySyncTick(bool force) {
     g_flow.valid = true;
 }
 
+TitleFlow storyTitleFlow(const char* title) {
+    TitleFlow r;
+    int lastOrder = -1;
+    bool lastFin = false;
+    for (const StoryMission& m : kStory) {
+        if (!m.title || std::strcmp(m.title, title) != 0) continue;
+        ++r.matched;
+        const bool fin = g_flow.finishedNodes.count(m.node) > 0;
+        if (fin) ++r.finished;
+        if (g_flow.activeNodes.count(m.node)) ++r.active;
+        if (m.order > lastOrder) { lastOrder = m.order; lastFin = fin; }
+    }
+    r.lastFinished = lastFin;
+    return r;
+}
+
+bool storyTitleDone(const char* title) {
+    if (!g_flow.valid || !title || !title[0]) return false;
+    const TitleFlow t = storyTitleFlow(title);
+    return t.matched > 0 && t.finished > 0 && (t.active == 0 || t.lastFinished);
+}
+
 PoiEval evaluatePoi(int poiIndex) {
     PoiEval ev{};
     if (poiIndex < 0 || poiIndex >= static_cast<int>(g_app.pois.size())) return ev;
@@ -184,20 +214,20 @@ PoiEval evaluatePoi(int poiIndex) {
     ev.reqChapter = poi.reqChapter;
     ev.trig = static_cast<TriggerKind>(poi.trigKind);
 
+    if (g_app.forcedIds.count(poi.id)) {
+        ev.status = PS_READY_NEAR;
+        std::snprintf(ev.badge, sizeof(ev.badge), "[FORCED]");
+        std::snprintf(ev.reason, sizeof(ev.reason), "Forced by you: Done / Locked / prep rules are ignored for this target.");
+        return ev;
+    }
+
     // Check live Story Flow status if this POI matches a known mission in kStory
     if (g_flow.valid) {
         const char* matchTitle = storyMatchTitle(poi.name);
         if (matchTitle) {
-            int matchedNodes = 0, finNodes = 0, actNodes = 0;
-            for (const StoryMission& m : kStory) {
-                if (m.title && std::strcmp(m.title, matchTitle) == 0) {
-                    ++matchedNodes;
-                    if (g_flow.finishedNodes.count(m.node)) ++finNodes;
-                    if (g_flow.activeNodes.count(m.node)) ++actNodes;
-                }
-            }
-            if (actNodes > 0) ev.inFlowActive = true;
-            if (matchedNodes > 0 && finNodes > 0 && actNodes == 0) ev.doneInSave = true;
+            const TitleFlow t = storyTitleFlow(matchTitle);
+            if (t.active > 0) ev.inFlowActive = true;
+            if (storyTitleDone(matchTitle)) ev.doneInSave = true;
         }
     }
 

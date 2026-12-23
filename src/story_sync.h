@@ -75,6 +75,9 @@ extern LiveFlowSnapshot g_flow;
 
 void storySyncTick(bool force = false);
 void storyClassifyAllPois();
+struct TitleFlow { int matched = 0; int finished = 0; int active = 0; bool lastFinished = false; };
+TitleFlow storyTitleFlow(const char* title);
+bool storyTitleDone(const char* title);
 PoiEval evaluatePoi(int poiIndex);
 void preparePoiCondition(int poiIndex);
 

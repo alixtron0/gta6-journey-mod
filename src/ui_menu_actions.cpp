@@ -37,7 +37,7 @@ static int currentRowCount() {
             return 6 + static_cast<int>(g_menu.listIndices.size());
         case TAB_SAFES:    return 1 + static_cast<int>(g_menu.listIndices.size());
         case TAB_NEARBY:   return 1 + static_cast<int>(g_menu.listIndices.size());
-        case TAB_SETTINGS: return 12;
+        case TAB_SETTINGS: return 13;
         default:           return 1;
     }
 }
@@ -68,11 +68,13 @@ void menuRebuildList() {
         for (int i = 0; i < n; ++i) {
             const Poi& p = g_app.pois[i];
             if (g_menu.nearbyFilter >= 0 && p.cat != g_menu.nearbyFilter) continue;
-            PoiEval ev = evaluatePoi(i);
-            const int sf = g_app.cfg.mapStatusFilter;
-            if (sf == MSFILT_INCOMPLETE && (ev.status == PS_DONE || ev.status == PS_LOCKED)) continue;
-            if (sf == MSFILT_READY_ONLY && ev.status != PS_READY_NEAR) continue;
-            if (sf == MSFILT_PREP_ONLY && ev.status != PS_NEEDS_PREP) continue;
+            if (!g_app.cfg.listShowDone) {
+                PoiEval ev = evaluatePoi(i);
+                const int sf = g_app.cfg.mapStatusFilter;
+                if (sf == MSFILT_INCOMPLETE && (ev.status == PS_DONE || ev.status == PS_LOCKED)) continue;
+                if (sf == MSFILT_READY_ONLY && ev.status != PS_READY_NEAR) continue;
+                if (sf == MSFILT_PREP_ONLY && ev.status != PS_NEEDS_PREP) continue;
+            }
             g_menu.listIndices.push_back(i);
         }
     }
@@ -148,6 +150,9 @@ bool menuSelectedRowTracked() {
 
 static void triggerRowAction(int isGuided, int idx) {
     if (g_menu.rowAction == ACT_TRACK && menuSelectedRowTracked()) { g_menu.pending = {5, -1}; return; }
+    if (!isGuided && g_menu.rowAction == ACT_FORCE) { g_menu.pending = {14, idx}; return; }
+    if (!isGuided && g_menu.rowAction == ACT_MARKDONE) { g_menu.pending = {15, idx}; return; }
+    if (isGuided && (g_menu.rowAction == ACT_FORCE || g_menu.rowAction == ACT_MARKDONE)) { g_menu.pending = {9, idx}; return; }
     if (isGuided) {
         if (g_menu.rowAction == ACT_TRACK) g_menu.pending = {9, idx};
         else if (g_menu.rowAction == ACT_TELEPORT) g_menu.pending = {11, idx};
@@ -244,6 +249,7 @@ static void adjustRow(int delta, bool enterPressed) {
             if (c.autoDriveSpeed < 12.0f) c.autoDriveSpeed = 48.0f;
             if (c.autoDriveSpeed > 48.0f) c.autoDriveSpeed = 12.0f;
         } else if (g_menu.sel == 7) c.autoCompleteOnArrive = !c.autoCompleteOnArrive;
+        else if (g_menu.sel == 12) { c.listShowDone = !c.listShowDone; g_menu.listDirty = true; }
         else if (g_menu.sel == 8 && enterPressed) g_menu.pending = {13, -1};
         else if (g_menu.sel == 9 && enterPressed) {
             g_app.cfg = Config{}; g_app.blipsRebuild = true; refreshInputClaims(); saveConfig();
@@ -310,6 +316,31 @@ void menuProcessPending() {
         case 11: guidedStart(req.poiIndex); menuClose(); guidedTeleportStep(); break;
         case 12: guidedStart(req.poiIndex); menuClose(); guidedAutoDriveStep(); break;
         case 13: unstickPlayer(false); break;
+        case 14:
+            if (req.poiIndex >= 0 && req.poiIndex < static_cast<int>(g_app.pois.size())) {
+                Poi& p = g_app.pois[req.poiIndex];
+                p.completed = false;
+                g_app.completedIds.erase(p.id);
+                g_app.forcedIds.insert(p.id);
+                saveProgress();
+                guidedStop();
+                activateMission(req.poiIndex);
+                g_app.blipsDirty = true;
+                jmToast("Forced: tracking even though done/locked", 0xFFD95AFFu);
+                menuClose();
+            }
+            break;
+        case 15:
+            if (req.poiIndex >= 0 && req.poiIndex < static_cast<int>(g_app.pois.size())) {
+                Poi& p = g_app.pois[req.poiIndex];
+                p.completed = !p.completed;
+                if (p.completed) g_app.completedIds.insert(p.id); else g_app.completedIds.erase(p.id);
+                saveProgress();
+                g_app.blipsDirty = true;
+                g_menu.listDirty = true;
+                jmToast(p.completed ? "Marked as done" : "Marked as NOT done", 0x4ADE80FFu);
+            }
+            break;
     }
 }
 

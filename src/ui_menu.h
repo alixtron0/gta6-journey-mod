@@ -20,7 +20,9 @@ enum RowActionMode : int {
     ACT_TELEPORT  = 1,
     ACT_AUTODRIVE = 2,
     ACT_PREPARE   = 3,
-    ACT_COUNT     = 4
+    ACT_FORCE     = 4,
+    ACT_MARKDONE  = 5,
+    ACT_COUNT     = 6
 };
 
 struct MenuActionReq {

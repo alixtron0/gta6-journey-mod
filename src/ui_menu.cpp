@@ -17,6 +17,8 @@ static const char* actionModeName(int a) {
         case ACT_TELEPORT:  return "TELEPORT";
         case ACT_AUTODRIVE: return "AUTO-DRIVE";
         case ACT_PREPARE:   return "SET NIGHT / PREP";
+        case ACT_FORCE:     return "FORCE (IGNORE DONE)";
+        case ACT_MARKDONE:  return "MARK DONE / UNDONE";
         default:            return "TRACK ON MAP";
     }
 }
@@ -108,6 +110,7 @@ static void getRowHelp(char* l1, size_t c1, char* l2, size_t c2) {
         else if (r == 8) { std::snprintf(l1, c1, "Immediately unfreezes player/vehicle & clears stuck AI tasks."); std::snprintf(l2, c2, "Also works anytime via Alt+U."); }
         else if (r == 9) { std::snprintf(l1, c1, "Restores clean zero-clutter recommended defaults."); std::snprintf(l2, c2, "Quiet HUD, Alt+J hotkey, Entry-Mode codes, Custom Icons."); }
         else if (r == 10) { std::snprintf(l1, c1, "Clears manually completed POIs in JourneyMod_progress.txt."); std::snprintf(l2, c2, "Live save Story Flow detections remain automatic."); }
+        else if (r == 12) { std::snprintf(l1, c1, "Lists show finished/locked items too, so you can force-track them."); std::snprintf(l2, c2, c.listShowDone ? "ON: Done items are listed with a [DONE] badge." : "OFF: Lists follow the Map Status Filter."); }
         else if (r == 11) { std::snprintf(l1, c1, "Hot-reloads ViceHook plugins without closing GTA VI."); std::snprintf(l2, c2, "Saves JourneyMod.ini & progress cleanly first."); }
     }
 }
@@ -158,7 +161,7 @@ void menuDraw() {
         else if (g_menu.missionFilter == MFILT_LIVE_FLOW) total = 6 + static_cast<int>(g_flow.flowMissions.size());
         else total = 6 + static_cast<int>(g_menu.listIndices.size());
     } else if (g_menu.tab == TAB_SAFES || g_menu.tab == TAB_NEARBY) total = 1 + static_cast<int>(g_menu.listIndices.size());
-    else if (g_menu.tab == TAB_SETTINGS) total = 12;
+    else if (g_menu.tab == TAB_SETTINGS) total = 13;
 
     if (g_menu.sel < g_menu.scroll) g_menu.scroll = g_menu.sel;
     if (g_menu.sel >= g_menu.scroll + maxVis) g_menu.scroll = g_menu.sel - maxVis + 1;
@@ -232,6 +235,7 @@ void menuDraw() {
             else if (row == 9) { std::snprintf(lb, sizeof(lb), "Restore Clean Defaults"); std::snprintf(rb, sizeof(rb), "RESET"); rcol = 0xFFD95AFFu; }
             else if (row == 10) { std::snprintf(lb, sizeof(lb), "Reset Completed Progress"); std::snprintf(rb, sizeof(rb), "CLEAR"); rcol = 0xF87171FFu; }
             else if (row == 11) { std::snprintf(lb, sizeof(lb), "Hot-Reload Plugins"); std::snprintf(rb, sizeof(rb), "RELOAD"); rcol = 0x5DD5F0FFu; }
+            else if (row == 12) { std::snprintf(lb, sizeof(lb), "Show Done/Locked in Lists"); std::snprintf(rb, sizeof(rb), c.listShowDone ? "ON" : "OFF"); }
         }
         drawRowItem(rx, ry, rw, rowH, sel, lb, rb, rcol, tcol);
     }

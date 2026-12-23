@@ -223,6 +223,7 @@ void loadConfig() {
     c.liveEntityRadar = GetPrivateProfileIntA("General", "live_entity_radar", 1, p) != 0;
     c.showHud = GetPrivateProfileIntA("HUD", "show_hud", 1, p) != 0;
     c.showToasts = GetPrivateProfileIntA("HUD", "show_toasts", 1, p) != 0;
+    c.listShowDone = GetPrivateProfileIntA("Menu", "list_show_done", 1, p) != 0;
     c.beaconMode = GetPrivateProfileIntA("HUD", "beacon_mode", BEACON_OFF, p);
     if (c.beaconMode < 0 || c.beaconMode > BEACON_ALL_NEARBY) c.beaconMode = BEACON_OFF;
     c.safePopupMode = GetPrivateProfileIntA("HUD", "safe_popup_mode", SAFE_POPUP_ENTRY, p);
@@ -265,6 +266,7 @@ void saveConfig() {
     wi("General", "live_entity_radar", c.liveEntityRadar ? 1 : 0);
     wi("HUD", "show_hud", c.showHud ? 1 : 0);
     wi("HUD", "show_toasts", c.showToasts ? 1 : 0);
+    wi("Menu", "list_show_done", c.listShowDone ? 1 : 0);
     wi("HUD", "beacon_mode", c.beaconMode);
     wi("HUD", "safe_popup_mode", c.safePopupMode);
     wi("HUD", "discovery_mode", c.discoveryMode);

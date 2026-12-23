@@ -1,5 +1,7 @@
 #include "types_data.h"
 #include "ui_hud.h"
+#include "discovery.h"
+#include "journey_guide.h"
 
 #include <cmath>
 #include <cstdio>
@@ -176,8 +178,10 @@ static void draw3dWorldBeacons() {
 void drawHudOverlays() {
     if (!g_app.playerValid || !gameInView()) return;
     draw3dWorldBeacons();
+    drawDiscoveryAlert();
     drawSafePasswordPopup();
-    drawActiveMissionHud();
+    if (g_guided.active) drawGuidedJourneyHud();
+    else drawActiveMissionHud();
 }
 
 }  // namespace jm

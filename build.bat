@@ -13,7 +13,7 @@ echo Building build\JourneyMod.asi ...
 g++ -std=c++17 -O2 -Wall -Wextra -Wno-unused-parameter -Wno-class-memaccess -shared ^
     -Iinclude -Isrc ^
     src\main.cpp src\data_loader.cpp src\story_sync.cpp src\tracker.cpp src\mission_ctrl.cpp ^
-    src\ui_hud.cpp src\ui_menu_actions.cpp src\ui_menu.cpp ^
+    src\discovery.cpp src\journey_guide.cpp src\ui_hud.cpp src\ui_menu_actions.cpp src\ui_menu.cpp ^
     -static -Lbuild -lViceHook -luser32 -lkernel32 ^
     -o build\JourneyMod.asi
 if errorlevel 1 (

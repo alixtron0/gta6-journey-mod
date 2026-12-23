@@ -100,9 +100,9 @@ struct Config {
         MODE_NEARBY,  // Loot Spots
         MODE_NEARBY,  // Hidden Stashes
         MODE_NEARBY,  // Hidden Cars
-        MODE_OFF,     // Weapons & Gear
+        MODE_NEARBY,  // Weapons & Gear
         MODE_CLOSEST, // Hidden Events
-        MODE_OFF,     // Collectibles
+        MODE_NEARBY,  // Collectibles (Cards, Flamingos, Doubloons)
         MODE_OFF      // Activities
     };
     float scanRadius = 450.0f;
@@ -114,6 +114,8 @@ struct Config {
     bool showHud = true;
     int beaconMode = BEACON_ACTIVE_ONLY;
     int safePopupMode = SAFE_POPUP_ENTRY;
+    int discoveryMode = 0;       // 0=All Hidden, 1=High Value, 2=Off
+    float discoveryRange = 85.0f;
     float autoDriveSpeed = 24.0f;
     bool autoCompleteOnArrive = false;
     bool safesWithCodeOnly = true;

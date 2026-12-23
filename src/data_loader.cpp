@@ -26,11 +26,11 @@ const CategoryMeta kCategories[kCatCount] = {
     {"Hidden Cars",    "Rare, unique and standout vehicles parked around the map.",
      "blip_car",            "jm_car",     VH_MARKER_COLOUR_LIGHT_BLUE, 0x5DD5F0FFu, MODE_NEARBY},
     {"Weapons & Gear", "Unique weapons, hidden weapon pickups and clothing drops.",
-     "blip_weapon_pistol",  "jm_weapon",  VH_MARKER_COLOUR_RED,        0xF25C66FFu, MODE_OFF},
+     "blip_weapon_pistol",  "jm_weapon",  VH_MARKER_COLOUR_RED,        0xF25C66FFu, MODE_NEARBY},
     {"Hidden Events",  "Gang operations, secret encounters, Easter eggs & WAiNK.",
      "blip_emoji_skull",    "jm_event",   VH_MARKER_COLOUR_PURPLE,     0xC490FFFFu, MODE_CLOSEST},
     {"Collectibles",   "Cocaine flamingos, cards, doubloons, meteorites & mags.",
-     "blip_wanted_star",    "jm_collect", VH_MARKER_COLOUR_GREEN,      0x5CD678FFu, MODE_OFF},
+     "blip_wanted_star",    "jm_collect", VH_MARKER_COLOUR_GREEN,      0x5CD678FFu, MODE_NEARBY},
     {"Activities",     "Stunt jumps, races, under-bridge flights and mini-games.",
      "blip_location_gym",   "jm_act",     VH_MARKER_COLOUR_WHITE,      0xE2E8F0FFu, MODE_OFF}
 };
@@ -198,6 +198,11 @@ void loadConfig() {
     if (c.beaconMode < 0 || c.beaconMode > BEACON_ALL_NEARBY) c.beaconMode = BEACON_ACTIVE_ONLY;
     c.safePopupMode = GetPrivateProfileIntA("HUD", "safe_popup_mode", SAFE_POPUP_ENTRY, p);
     if (c.safePopupMode < 0 || c.safePopupMode > SAFE_POPUP_OFF) c.safePopupMode = SAFE_POPUP_ENTRY;
+    c.discoveryMode = GetPrivateProfileIntA("HUD", "discovery_mode", 0, p);
+    if (c.discoveryMode < 0 || c.discoveryMode > 2) c.discoveryMode = 0;
+    c.discoveryRange = static_cast<float>(GetPrivateProfileIntA("HUD", "discovery_range", 85, p));
+    if (c.discoveryRange < 45.0f) c.discoveryRange = 45.0f;
+    if (c.discoveryRange > 160.0f) c.discoveryRange = 160.0f;
     c.autoDriveSpeed = static_cast<float>(GetPrivateProfileIntA("Mission", "autodrive_speed", 24, p));
     c.autoCompleteOnArrive = GetPrivateProfileIntA("Mission", "auto_complete_arrive", 0, p) != 0;
     c.safesWithCodeOnly = GetPrivateProfileIntA("Menu", "safes_code_only", 1, p) != 0;
@@ -230,6 +235,8 @@ void saveConfig() {
     wi("HUD", "show_hud", c.showHud ? 1 : 0);
     wi("HUD", "beacon_mode", c.beaconMode);
     wi("HUD", "safe_popup_mode", c.safePopupMode);
+    wi("HUD", "discovery_mode", c.discoveryMode);
+    wi("HUD", "discovery_range", static_cast<int>(c.discoveryRange));
     wi("Mission", "autodrive_speed", static_cast<int>(c.autoDriveSpeed));
     wi("Mission", "auto_complete_arrive", c.autoCompleteOnArrive ? 1 : 0);
     wi("Menu", "safes_code_only", c.safesWithCodeOnly ? 1 : 0);

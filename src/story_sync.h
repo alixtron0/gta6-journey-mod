@@ -22,12 +22,13 @@ enum TriggerKind : int {
 };
 
 enum MissionFilter : int {
-    MFILT_ALL         = 0,
-    MFILT_READY_NEAR  = 1,
-    MFILT_NEEDS_PREP  = 2,
-    MFILT_LOCKED      = 3,
-    MFILT_DONE        = 4,
-    MFILT_LIVE_FLOW   = 5
+    MFILT_GUIDED      = 0,  // Default: 15 Step-by-Step Guided Side-Mission Journeys
+    MFILT_ALL         = 1,
+    MFILT_READY_NEAR  = 2,
+    MFILT_NEEDS_PREP  = 3,
+    MFILT_LOCKED      = 4,
+    MFILT_DONE        = 5,
+    MFILT_LIVE_FLOW   = 6
 };
 
 enum MapStatusFilter : int {

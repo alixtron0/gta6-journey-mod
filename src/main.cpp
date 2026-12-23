@@ -5,6 +5,8 @@
 #include "types_data.h"
 #include "data_loader.h"
 #include "story_sync.h"
+#include "discovery.h"
+#include "journey_guide.h"
 #include "tracker.h"
 #include "mission_ctrl.h"
 #include "ui_hud.h"
@@ -14,7 +16,6 @@
 #define XINPUT_GAMEPAD_LEFT_SHOULDER 0x0100
 #define XINPUT_GAMEPAD_DPAD_UP       0x0001
 #endif
-
 #ifndef VK_GAMEPAD_A
 #define VK_GAMEPAD_A 0xC3
 #define VK_GAMEPAD_B 0xC4
@@ -29,6 +30,10 @@ static std::atomic<bool> g_reqTogglePause{false};
 static std::atomic<bool> g_reqGoTarget{false};
 static std::atomic<bool> g_reqToggleMaster{false};
 static std::atomic<bool> g_reqReload{false};
+static std::atomic<bool> g_reqMarkDiscovery{false};
+static std::atomic<bool> g_reqDismissDiscovery{false};
+static std::atomic<bool> g_reqNextStep{false};
+static std::atomic<bool> g_reqPrevStep{false};
 
 static void onKeyEvent(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL wasDown, BOOL isUp) {
     if (g_app.menuOpen) {
@@ -43,8 +48,11 @@ static void onKeyEvent(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL wasDown, BOOL isU
     if (key == static_cast<DWORD>(g_app.cfg.menuKey)) g_reqToggleMenu = true;
     else if (key == static_cast<DWORD>(g_app.cfg.pauseKey)) g_reqTogglePause = true;
     else if (key == static_cast<DWORD>(g_app.cfg.goKey)) g_reqGoTarget = true;
+    else if (g_discovery.active && key == 'M') g_reqMarkDiscovery = true;
+    else if (g_discovery.active && key == 'N') g_reqDismissDiscovery = true;
+    else if (g_guided.active && key == VK_NEXT) g_reqNextStep = true;
+    else if (g_guided.active && key == VK_PRIOR) g_reqPrevStep = true;
     else if (g_app.playerOnFoot && g_app.nearestSafeIdx >= 0 && g_app.nearestSafeDist <= 14.0f) {
-        // Latch keypad/vault password display when player presses Interact right at safe/door
         if (key == 'E' || key == 'F' || key == VK_RETURN || key == VK_GAMEPAD_A || key == VK_GAMEPAD_X || key == VK_GAMEPAD_Y) {
             g_app.passwordLatchedIdx = g_app.nearestSafeIdx;
             g_app.passwordLatchUntilMs = GetTickCount64() + 30000ull;
@@ -66,13 +74,14 @@ static void registerNativeSettingsTab() {
     if (sec <= 0) return;
     settingsRowAdd(sec, "Open Journey Menu (F8)", onPauseRowOpenMenu, nullptr);
     settingsRowAdd(sec, "Toggle Map & Minimap Tracker", onPauseRowToggleMaster, nullptr);
-    settingsRowAdd(sec, "Pause / Resume Active Mission (F9)", onPauseRowPauseMission, nullptr);
+    settingsRowAdd(sec, "Pause / Resume Active Journey (F9)", onPauseRowPauseMission, nullptr);
     settingsRowAdd(sec, "Hot-Reload Plugins", onPauseRowReload, nullptr);
     logMsg("Registered native Pause > Settings tab 'Journey Mod'");
 }
 
 static void onUnload() {
     menuClose();
+    guidedStop();
     missionCleanup();
     trackerClearAllBlips();
     saveConfig();
@@ -83,16 +92,17 @@ static void onUnload() {
 static void pollPadCombo() {
     static bool prevCombo = false;
     VhPad pad{};
-    if (!getPadState(&pad)) {
-        prevCombo = false;
-        return;
-    }
+    if (!getPadState(&pad)) { prevCombo = false; return; }
     const bool combo = (pad.buttons & XINPUT_GAMEPAD_LEFT_SHOULDER) && (pad.buttons & XINPUT_GAMEPAD_DPAD_UP);
     if (combo && !prevCombo) g_reqToggleMenu = true;
     prevCombo = combo;
 }
 
 static void handleQuickGo() {
+    if (g_guided.active) {
+        guidedAutoDriveStep();
+        return;
+    }
     if (g_app.mission.state != MS_IDLE && g_app.mission.poiIndex >= 0) {
         Ped me = PLAYER::PLAYER_PED_ID();
         Vehicle veh = me.valid() ? PED::GET_VEHICLE_PED_IS_USING(me, FALSE) : Vehicle{};
@@ -100,7 +110,6 @@ static void handleQuickGo() {
         else teleportToPoi(g_app.mission.poiIndex);
         return;
     }
-    // If no active mission, activate nearest side mission or safe with code
     if (g_app.nearestSafeIdx >= 0 && g_app.nearestSafeDist < 300.0f) {
         activateMission(g_app.nearestSafeIdx);
         return;
@@ -129,7 +138,7 @@ static void scriptMain() {
     loadProgress();
 
     char bootMsg[160];
-    std::snprintf(bootMsg, sizeof(bootMsg), "Journey Mod ready (%zu POIs) - Press F8 for Menu", g_app.pois.size());
+    std::snprintf(bootMsg, sizeof(bootMsg), "Journey Mod v1.2 ready (%zu POIs) - F8 Menu | M Mark Discovery", g_app.pois.size());
     showNotification(bootMsg);
 
     for (;;) {
@@ -150,13 +159,22 @@ static void scriptMain() {
             saveConfig();
             showNotification(g_app.cfg.masterEnabled ? "Journey Tracker: ON" : "Journey Tracker: OFF");
         }
-        if (g_reqTogglePause.exchange(false)) togglePauseMission();
+        if (g_reqTogglePause.exchange(false)) {
+            if (g_guided.active) guidedPauseToggle();
+            else togglePauseMission();
+        }
         if (g_reqGoTarget.exchange(false)) handleQuickGo();
+        if (g_reqMarkDiscovery.exchange(false)) discoveryMarkCurrent();
+        if (g_reqDismissDiscovery.exchange(false)) discoveryDismissCurrent();
+        if (g_reqNextStep.exchange(false)) guidedNextStep();
+        if (g_reqPrevStep.exchange(false)) guidedPrevStep();
         if (g_reqReload.exchange(false)) pluginsReload();
 
         menuProcessPending();
         storySyncTick(false);
         trackerTick();
+        discoveryTick();
+        guidedTick();
         missionTick();
         drawHudOverlays();
         menuDraw();

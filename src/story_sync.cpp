@@ -295,19 +295,21 @@ void preparePoiCondition(int poiIndex) {
 
 const char* missionFilterName(int f) {
     switch (f) {
-        case MFILT_ALL:        return "ALL MISSIONS";
+        case MFILT_GUIDED:     return "GUIDED JOURNEYS (15)";
+        case MFILT_ALL:        return "ALL SIDE POIs";
         case MFILT_READY_NEAR: return "READY (GO NEAR)";
         case MFILT_NEEDS_PREP: return "NEEDS PREP / PHONE / NIGHT";
         case MFILT_LOCKED:     return "LOCKED (FUTURE CHAPTER)";
         case MFILT_DONE:       return "ALREADY DONE";
         case MFILT_LIVE_FLOW:  return "LIVE SAVE STORY FLOW";
-        default:               return "ALL MISSIONS";
+        default:               return "GUIDED JOURNEYS (15)";
     }
 }
 
 const char* missionFilterDesc(int f) {
     switch (f) {
-        case MFILT_ALL:        return "ALL: Shows every side mission with its live status badge from your save.";
+        case MFILT_GUIDED:     return "GUIDED JOURNEYS: Multi-step side mission paths showing exact route & what to do!";
+        case MFILT_ALL:        return "ALL: Shows every side mission spot with its live status badge from your save.";
         case MFILT_READY_NEAR: return "READY (GO NEAR): Only missions unlocked now that trigger simply by approaching.";
         case MFILT_NEEDS_PREP: return "NEEDS PREP: Missions needing Night time, Phone/WAiNK scan, or Wanted level.";
         case MFILT_LOCKED:     return "LOCKED: Missions requiring a higher Story Chapter than your live save.";

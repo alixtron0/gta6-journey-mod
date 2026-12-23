@@ -20,6 +20,12 @@
 
 ## Features
 
+- **Drive-By Discovery Radar — "Never Miss Anything" (v1.2.0)**
+  - Passing a hidden car, collectible card inside a house, safe, loot box, unique weapon, or side mission on any street automatically shows it on your minimap **and** pops up a sleek top-left **Nearby Discovery Card** with distance, direction, and exact building/room clue.
+  - Press **`[M]`** to instantly mark & track it on your map/minimap, or **`[N]`** to dismiss (with automatic cooldown so it never spams).
+- **15 Multi-Step Guided Side-Mission Journeys (v1.2.0)**
+  - Activate complete step-by-step guided paths — including **UFO Abduction Journey**, **President Russo's Bunkers**, **Skunk Apeology 101**, **The Final Flush**, **Defeat Satan**, **McKittrick Farm**, **Freddie's Defenses**, **No Paws Clause**, **Capri Cops**, and more.
+  - Computes the shortest route from your current position, places a **pulsing gold blip** on the active step + **purple path markers** on upcoming steps, draws a **3D floating step beacon**, and displays exact **"DO NOW" & "NEXT STEP"** instructions (`PgDn` / `PgUp` to step through, `F10` for AI Auto-Drive/Teleport, `F9` to Pause/Hold).
 - **Live Save & Story Flow Mission Intelligence (v1.1.0)**
   - Reads your running save's live Story Flow (`getFlowState`, `getFlowActiveNodes`, `flow finished`) and in-game clock (`CLOCK::GET_CLOCK_HOURS`) to detect your current Chapter (`Ch. 1–5`), Free Roam vs In-Mission state, and completed missions automatically.
   - Labels every mission with a color-coded live badge and exact reason:
@@ -59,9 +65,9 @@
 | **Loot Spots** | 1,637 | Container (Yellow) | `NEARBY` | Yellow Loot Boxes, SCOOP Containers, Treasures, Watches |
 | **Hidden Stashes** | 571 | Cash Bag (Orange) | `NEARBY` | Hidden Packages, Towable ATMs, Smash 'n' Grabs |
 | **Hidden Cars** | 952 | Car (Light Blue) | `NEARBY` | Rare & standout vehicles parked across Leonida |
-| **Weapons & Gear** | 480 | Pistol (Red) | `OFF` | Unique weapons, weapon pickups & clothing pickups |
+| **Weapons & Gear** | 480 | Pistol (Red) | `NEARBY` | Unique weapons, weapon pickups & clothing pickups |
 | **Hidden Events** | 1,581 | Skull (Purple) | `CLOSEST` | Gang operations, Easter eggs, random events & WAiNK |
-| **Collectibles** | 1,289 | Star (Green) | `OFF` | Cocaine Flamingos, Cards, Doubloons, Meteorites, Mags |
+| **Collectibles** | 1,289 | Star (Green) | `NEARBY` | Cocaine Flamingos, Cards, Doubloons, Meteorites, Mags |
 | **Activities** | 622 | Activity (White) | `OFF` | Stunt jumps, bridges, knife flights, races & hoops |
 | **Live Pickup Radar** | Live | Cash (Green) | `ON` | Dynamic `worldGetAll` scanner for spawned world pickups |
 
@@ -75,6 +81,8 @@
 | Switch Tabs | `Q / E` or `Tab` | `LB / RB` (`L1 / R1`) |
 | Navigate & Adjust Values | `Arrow Keys` / `WASD` / `Numpad` | `D-Pad` |
 | Select / Activate / Toggle | `Enter` / `Space` / `Num 5` | `A` (`Cross`) |
+| Mark / Skip Nearby Drive-By Discovery Alert | `M` / `N` | — |
+| Next / Previous Step in Guided Journey | `PageDown` / `PageUp` | Menu > Missions |
 | Prepare Mission Condition (e.g. Set Night 22:00) | `P` | Menu > Missions |
 | Instant Teleport to Highlighted POI | `T` | `X` (`Square`) |
 | AI Auto-Drive to Highlighted POI | `G` | `Y` (`Triangle`) |

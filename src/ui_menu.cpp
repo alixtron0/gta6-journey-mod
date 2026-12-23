@@ -157,8 +157,8 @@ static void getRowHelp(char* line1, size_t cap1, char* line2, size_t cap2) {
         }
     } else if (g_menu.tab == TAB_SETTINGS) {
         if (row == 0) { std::snprintf(line1, cap1, "When to automatically display the Safe / Vault / Door password overlay."); std::snprintf(line2, cap2, "%s", safePopupModeDesc(c.safePopupMode)); }
-        else if (row == 1) { std::snprintf(line1, cap1, "Drive-By Discovery Alert: pops up when passing hidden cars, cards, safes & loot."); std::snprintf(line2, cap2, "%s", discoveryModeDesc(c.discoveryMode)); }
-        else if (row == 2) { std::snprintf(line1, cap1, "Distance radius for Drive-By Discovery Alerts while driving or walking."); std::snprintf(line2, cap2, "Current: %.0f m (45-160m). Press [M] when alert appears to mark on map!", c.discoveryRange); }
+        else if (row == 1) { std::snprintf(line1, cap1, "Optional Drive-By Discovery Pill (default OFF — minimap icons always stay on)."); std::snprintf(line2, cap2, "%s", discoveryModeDesc(c.discoveryMode)); }
+        else if (row == 2) { std::snprintf(line1, cap1, "Distance radius for Drive-By Discovery Pill if enabled."); std::snprintf(line2, cap2, "Current: %.0f m (45-160m). Press ']' to mark or '[' to dismiss.", c.discoveryRange); }
         else if (row == 3) { std::snprintf(line1, cap1, "Shows the compact Journey / Guided Step HUD card on top-right."); std::snprintf(line2, cap2, c.showHud ? "ON: Displays step path, distance, compass & instructions." : "OFF: Hides the top-right Journey HUD card."); }
         else if (row == 4) { std::snprintf(line1, cap1, "Floating 3D distance tags projected directly onto spots in the world."); std::snprintf(line2, cap2, "%s", beaconModeDesc(c.beaconMode)); }
         else if (row == 5) { std::snprintf(line1, cap1, "Target cruising speed for AI Auto-Drive (F10 / G in a vehicle)."); std::snprintf(line2, cap2, "Current: %.0f m/s (~%.0f km/h). 20-28 m/s gives cleanest traffic handling.", c.autoDriveSpeed, c.autoDriveSpeed * 3.6f); }
@@ -301,7 +301,7 @@ void menuDraw() {
             }
         } else if (g_menu.tab == TAB_SETTINGS) {
             if (row == 0) { std::snprintf(lbuf, sizeof(lbuf), "Safe / Vault Password Trigger"); std::snprintf(rbuf, sizeof(rbuf), "< %s >", safePopupModeName(c.safePopupMode)); rcol = 0xFFD95AFFu; }
-            else if (row == 1) { std::snprintf(lbuf, sizeof(lbuf), "Drive-By Discovery Alert ([M] to Mark)"); std::snprintf(rbuf, sizeof(rbuf), "< %s >", discoveryModeName(c.discoveryMode)); rcol = 0x4ADE80FFu; }
+            else if (row == 1) { std::snprintf(lbuf, sizeof(lbuf), "Drive-By Discovery Pill (']' Mark)"); std::snprintf(rbuf, sizeof(rbuf), "< %s >", discoveryModeName(c.discoveryMode)); rcol = 0x4ADE80FFu; }
             else if (row == 2) { std::snprintf(lbuf, sizeof(lbuf), "Discovery Alert Radius"); std::snprintf(rbuf, sizeof(rbuf), "< %.0f m >", c.discoveryRange); }
             else if (row == 3) { std::snprintf(lbuf, sizeof(lbuf), "Active Journey / Mission HUD"); std::snprintf(rbuf, sizeof(rbuf), c.showHud ? "ON" : "OFF"); }
             else if (row == 4) { std::snprintf(lbuf, sizeof(lbuf), "3D World Beacons"); std::snprintf(rbuf, sizeof(rbuf), "< %s >", beaconModeName(c.beaconMode)); rcol = 0x5DD5F0FFu; }
@@ -323,7 +323,7 @@ void menuDraw() {
     drawText(d1, rx + 0.012f, footY + 0.007f, 0.0145f, 0xF8FAFCFFu, 0);
     drawText(d2, rx + 0.012f, footY + 0.032f, 0.0138f, 0x7DD3FCFFu, 0);
 
-    drawText("Q/E:Tabs | Enter:Start | P:Prep | T:Warp | G:Drive | M:Mark Discovery | PgDn:Next Step | F8:Close",
+    drawText("Q/E:Tabs | Enter:Start | P:Prep | T:Warp | G:Drive | F11:Unstick | PgDn:Next Step | F8:Close",
              x + 0.018f, y + h - 0.027f, 0.0125f, 0x94A3B8FFu, 0);
 }
 

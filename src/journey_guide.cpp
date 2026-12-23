@@ -213,7 +213,6 @@ void guidedStart(int defIndex) {
     }
 
     refreshGuidedBlips();
-    hudHint(def.name, g_guided.steps[0].action.c_str(), 7.0f);
     logMsg("Started Guided Journey '%s' (%zu steps)", def.name, g_guided.steps.size());
 }
 
@@ -224,10 +223,8 @@ void guidedNextStep() {
         ++g_guided.stepIndex;
         g_guided.arrivalNotified = false;
         refreshGuidedBlips();
-        const auto& st = g_guided.steps[g_guided.stepIndex];
-        hudHint(st.title.c_str(), st.action.c_str(), 6.0f);
     } else {
-        showNotification("Guided Journey complete! Deactivating route.");
+        showNotification("Guided Journey complete!");
         guidedStop();
     }
 }
@@ -262,9 +259,7 @@ void guidedPrepareStep() {
     if (st.needsNight || kGuidedJourneys[g_guided.defIndex].needsNight) {
         CLOCK::SET_CLOCK_TIME(22, 0, 0, FALSE);
         g_flow.clockHour = 22;
-        showNotification("Journey Mod: Clock set to 22:00 (Night) for this step!");
-    } else {
-        hudHint(st.title.c_str(), st.action.c_str(), 6.0f);
+        showNotification("Journey Mod: Clock set to 22:00 (Night)");
     }
 }
 
@@ -296,15 +291,20 @@ void guidedTeleportStep() {
     }
     ENTITY::SET_ENTITY_COORDS(target, Vector3{st.x, st.y, fz, 0.0f}, FALSE, FALSE, FALSE, TRUE, 0.0f);
     ENTITY::FREEZE_ENTITY_POSITION(target, FALSE);
-    hudHint(st.title.c_str(), st.action.c_str(), 6.0f);
 }
 
 void guidedAutoDriveStep() {
     if (!g_guided.active || g_guided.stepIndex >= static_cast<int>(g_guided.steps.size())) return;
+    if (g_guided.autoDriving) { stopAutoDrive(); return; }
+    const auto& st = g_guided.steps[g_guided.stepIndex];
+    if (dist2D(g_app.playerPos.x, g_app.playerPos.y, st.x, st.y) < 30.0f) {
+        stopAutoDrive();
+        showNotification("Journey Mod: Already right at current step!");
+        return;
+    }
     Ped me = PLAYER::PLAYER_PED_ID();
     Vehicle veh = me.valid() ? PED::GET_VEHICLE_PED_IS_USING(me, FALSE) : Vehicle{};
     if (!veh.valid()) { guidedTeleportStep(); return; }
-    const auto& st = g_guided.steps[g_guided.stepIndex];
     Vector3 dest{st.x, st.y, g_app.playerPos.z, 0.0f};
     alignas(16) Vector3 road{};
     alignas(16) float rh[4] = {};
@@ -314,27 +314,23 @@ void guidedAutoDriveStep() {
     }
     TASK::TASK_VEHICLE_DRIVE_TO_COORD(me, veh, dest, g_app.cfg.autoDriveSpeed, 0, 0, 0x104087, 10.0f, -1.0f);
     g_guided.autoDriving = true;
-    showNotification("Guided Journey: Auto-Driving to current step!");
+    showNotification("Auto-Drive started (press W/A/S/D or F9 anytime to take control)");
 }
 
 void guidedTick() {
     if (!g_guided.active || g_guided.paused || !g_app.playerValid) return;
     const auto& st = g_guided.steps[g_guided.stepIndex];
     float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, st.x, st.y);
-    if (g_guided.autoDriving && d <= 20.0f) {
-        g_guided.autoDriving = false;
-        Ped me = PLAYER::PLAYER_PED_ID();
-        if (me.valid()) TASK::CLEAR_PED_TASKS(me, TRUE, FALSE);
+    if (g_guided.autoDriving && d <= 22.0f) {
+        stopAutoDrive();
     }
     if (d <= 18.0f && !g_guided.arrivalNotified) {
         g_guided.arrivalNotified = true;
-        hudHint(st.title.c_str(), st.action.c_str(), 8.0f);
     }
 }
 
 void drawGuidedJourneyHud() {
     if (!g_guided.active || !g_app.cfg.showHud || !g_app.playerValid || !gameInView()) return;
-    const auto& def = kGuidedJourneys[g_guided.defIndex];
     const auto& st = g_guided.steps[g_guided.stepIndex];
 
     const float dx = st.x - g_app.playerPos.x;
@@ -342,71 +338,38 @@ void drawGuidedJourneyHud() {
     const float dist = std::sqrt(dx * dx + dy * dy);
     const char* dir = compassDir(dx, dy);
 
-    // 3D world beacon on current step
-    if (g_app.cfg.beaconMode != BEACON_OFF && dist <= 550.0f) {
-        alignas(16) float sx[4] = {}, sy[4] = {};
-        if (GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD(Vector3{st.x, st.y, g_app.playerPos.z + 1.8f, 0.0f},
-                reinterpret_cast<Any>(sx), reinterpret_cast<Any>(sy)) &&
-            sx[0] > 0.03f && sx[0] < 0.97f && sy[0] > 0.03f && sy[0] < 0.94f) {
-            char tag[96];
-            std::snprintf(tag, sizeof(tag), "STEP %d/%zu: %.28s (%.0fm)",
-                          g_guided.stepIndex + 1, g_guided.steps.size(), st.title.c_str(), dist);
-            float tw = getTextWidth(tag, 0.0145f);
-            float bw = (tw < 0.08f ? 0.08f : tw) + 0.018f;
-            drawRect(sx[0] - bw * 0.5f, sy[0] - 0.013f, bw, 0.026f, 0x0A0E1AE2u);
-            drawRect(sx[0] - bw * 0.5f, sy[0] - 0.013f, 0.0035f, 0.026f, 0xFFD95AFFu);
-            drawText(tag, sx[0], sy[0] - 0.008f, 0.0145f, 0xFFD95AFFu, 1);
-        }
-    }
-
-    const float x = 0.695f, y = 0.032f, w = 0.285f;
-    const float h = st.code.empty() ? 0.168f : 0.198f;
+    const float x = 0.745f, y = 0.024f, w = 0.238f;
+    const float h = st.code.empty() ? 0.088f : 0.112f;
     const uint32_t accent = g_guided.paused ? 0x94A3B8FFu : 0xFF66B2FFu;
 
-    drawGradient(x, y, w, h, 0x0B101CEEu, 0x131B2EE6u, 0, 0.010f, 0.0f);
-    drawRect(x, y, 0.005f, h, accent);
+    drawRect(x, y, w, h, 0x090D18C8u);
+    drawRect(x, y, 0.0035f, h, accent);
 
-    char hdr[96];
-    std::snprintf(hdr, sizeof(hdr), "GUIDED JOURNEY [%s]  STEP %d/%zu",
-                  g_guided.paused ? "PAUSED" : "ACTIVE", g_guided.stepIndex + 1, g_guided.steps.size());
-    drawText(hdr, x + 0.013f, y + 0.009f, 0.014f, accent, 0);
+    char hdr[80];
+    std::snprintf(hdr, sizeof(hdr), "STEP %d/%zu%s", g_guided.stepIndex + 1, g_guided.steps.size(),
+                  g_guided.paused ? " (PAUSED)" : "");
+    drawText(hdr, x + 0.010f, y + 0.007f, 0.0128f, accent, 0);
 
     char dstr[32];
-    if (dist >= 1000.0f) std::snprintf(dstr, sizeof(dstr), "%.2f km %s", dist / 1000.0f, dir);
+    if (dist >= 1000.0f) std::snprintf(dstr, sizeof(dstr), "%.1f km %s", dist / 1000.0f, dir);
     else std::snprintf(dstr, sizeof(dstr), "%.0f m %s", dist, dir);
-    drawText(dstr, x + w - 0.010f, y + 0.009f, 0.015f, 0xFFFFFFFFu, 2);
+    drawText(dstr, x + w - 0.009f, y + 0.007f, 0.0135f, 0xFFFFFFFFu, 2);
 
-    char title[72];
-    std::snprintf(title, sizeof(title), "%.44s", st.title.c_str());
-    drawText(title, x + 0.013f, y + 0.032f, 0.019f, 0xFFFFFFFFu, 0);
+    char title[64];
+    std::snprintf(title, sizeof(title), "%.38s", st.title.c_str());
+    drawText(title, x + 0.010f, y + 0.026f, 0.0165f, 0xFFFFFFFFu, 0);
 
-    // Progress bar across journey steps
-    float frac = static_cast<float>(g_guided.stepIndex + 1) / static_cast<float>(g_guided.steps.size());
-    drawRect(x + 0.013f, y + 0.060f, w - 0.026f, 0.005f, 0x1E293BFFu);
-    drawRect(x + 0.013f, y + 0.060f, (w - 0.026f) * frac, 0.005f, 0xFFD95AFFu);
-
-    float cy = y + 0.072f;
+    float cy = y + 0.050f;
     if (!st.code.empty()) {
-        drawRect(x + 0.013f, cy, w - 0.026f, 0.026f, 0x3A2A08E0u);
-        char cb[80];
-        std::snprintf(cb, sizeof(cb), "STEP CODE:  %s", st.code.c_str());
-        drawText(cb, x + 0.020f, cy + 0.004f, 0.0165f, 0xFFD95AFFu, 0);
-        cy += 0.031f;
+        char cb[64];
+        std::snprintf(cb, sizeof(cb), "CODE: %s", st.code.c_str());
+        drawText(cb, x + 0.010f, cy, 0.0145f, 0xFFD95AFFu, 0);
+        cy += 0.022f;
     }
 
-    char act1[96], act2[96];
-    std::snprintf(act1, sizeof(act1), "DO: %.58s", st.action.c_str());
-    drawText(act1, x + 0.013f, cy, 0.0138f, 0xE2E8F0FFu, 0);
-
-    if (g_guided.stepIndex + 1 < static_cast<int>(g_guided.steps.size())) {
-        std::snprintf(act2, sizeof(act2), "NEXT: %.52s", g_guided.steps[g_guided.stepIndex + 1].title.c_str());
-        drawText(act2, x + 0.013f, cy + 0.023f, 0.0128f, 0x7DD3FCFFu, 0);
-    } else {
-        std::snprintf(act2, sizeof(act2), "FINAL STEP of %s", def.name);
-        drawText(act2, x + 0.013f, cy + 0.023f, 0.0128f, 0x4ADE80FFu, 0);
-    }
-
-    drawText("F9:Pause  F10:Go  PgDn:Next Step  PgUp:Prev  F8:Menu", x + 0.013f, y + h - 0.023f, 0.0122f, 0x94A3B8FFu, 0);
+    char act[90];
+    std::snprintf(act, sizeof(act), "%.54s", st.action.c_str());
+    drawText(act, x + 0.010f, cy, 0.0122f, 0xCBD5E1FFu, 0);
 }
 
 }  // namespace jm

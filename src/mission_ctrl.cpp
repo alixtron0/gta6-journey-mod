@@ -2,6 +2,8 @@
 #include "mission_ctrl.h"
 #include "data_loader.h"
 #include "tracker.h"
+#include "journey_guide.h"
+#include "ui_menu.h"
 
 #include <cstdio>
 
@@ -39,13 +41,34 @@ static void createMissionBlip(const Poi& poi, bool paused) {
 }
 
 void stopAutoDrive() {
-    if (!g_app.mission.autoDriving) return;
+    const bool was = g_app.mission.autoDriving || g_guided.autoDriving;
     g_app.mission.autoDriving = false;
+    g_guided.autoDriving = false;
+    if (!was) return;
     Ped me = PLAYER::PLAYER_PED_ID();
     if (me.valid()) {
-        TASK::CLEAR_PED_TASKS(me, TRUE, FALSE);
+        TASK::CLEAR_PED_TASKS_IMMEDIATELY(me, FALSE, FALSE);
+        ENTITY::FREEZE_ENTITY_POSITION(me, FALSE);
+        Vehicle veh = PED::GET_VEHICLE_PED_IS_USING(me, FALSE);
+        if (veh.valid()) ENTITY::FREEZE_ENTITY_POSITION(veh, FALSE);
+        PLAYER::RESET_PLAYER_INPUT_GAIT(PLAYER::GET_PLAYER_INDEX());
     }
-    showNotification("Journey Mod: Auto-drive stopped");
+}
+
+void unstickPlayer(bool silent) {
+    menuClose();
+    g_app.mission.autoDriving = false;
+    g_guided.autoDriving = false;
+    Ped me = PLAYER::PLAYER_PED_ID();
+    if (me.valid()) {
+        ENTITY::FREEZE_ENTITY_POSITION(me, FALSE);
+        Vehicle veh = PED::GET_VEHICLE_PED_IS_USING(me, FALSE);
+        if (veh.valid()) ENTITY::FREEZE_ENTITY_POSITION(veh, FALSE);
+        TASK::CLEAR_PED_TASKS_IMMEDIATELY(me, FALSE, FALSE);
+        PLAYER::RESET_PLAYER_INPUT_GAIT(PLAYER::GET_PLAYER_INDEX());
+    }
+    if (!silent) showNotification("Journey Mod: Player control freed");
+    logMsg("unstickPlayer executed (silent=%d)", silent ? 1 : 0);
 }
 
 void activateMission(int poiIndex) {
@@ -62,16 +85,6 @@ void activateMission(int poiIndex) {
     g_app.blipsDirty = true;
 
     createMissionBlip(poi, false);
-
-    char msg[256];
-    if (!poi.code.empty()) {
-        std::snprintf(msg, sizeof(msg), "Tracking: %s | CODE: %s", poi.name.c_str(), poi.code.c_str());
-    } else if (!poi.desc.empty()) {
-        std::snprintf(msg, sizeof(msg), "%.180s", poi.desc.c_str());
-    } else {
-        std::snprintf(msg, sizeof(msg), "Destination marked on map & minimap.");
-    }
-    hudHint(poi.name.c_str(), msg, 6.0f);
     logMsg("Activated mission: [%s] %s (%.1f, %.1f)", poi.id.c_str(), poi.name.c_str(), poi.x, poi.y);
 }
 
@@ -126,7 +139,7 @@ void completeMission() {
         saveProgress();
         char msg[192];
         std::snprintf(msg, sizeof(msg), "Completed: %s", poi.name.c_str());
-        hudNotice(VH_NOTICE_TOAST, msg, 4.0f);
+        showNotification(msg);
         logMsg("Completed POI: [%s] %s", poi.id.c_str(), poi.name.c_str());
     }
     stopAutoDrive();
@@ -195,6 +208,11 @@ void autoDriveToPoi(int poiIndex) {
     }
 
     const Poi& poi = g_app.pois[poiIndex];
+    if (dist2D(g_app.playerPos.x, g_app.playerPos.y, poi.x, poi.y) < 30.0f) {
+        stopAutoDrive();
+        showNotification("Journey Mod: Already right at destination!");
+        return;
+    }
     Vector3 dest{poi.x, poi.y, g_app.playerPos.z, 0.0f};
     alignas(16) Vector3 roadPos{};
     alignas(16) float roadHead[4] = {};
@@ -227,15 +245,6 @@ void missionTick() {
 
     if (d <= 16.0f && !g_app.mission.arrivalNotified) {
         g_app.mission.arrivalNotified = true;
-        char body[256];
-        if (!poi.code.empty()) {
-            std::snprintf(body, sizeof(body), "CODE: %s | %.160s", poi.code.c_str(), poi.desc.c_str());
-        } else if (!poi.desc.empty()) {
-            std::snprintf(body, sizeof(body), "%.220s", poi.desc.c_str());
-        } else {
-            std::snprintf(body, sizeof(body), "You arrived at %s.", poi.name.c_str());
-        }
-        hudHint(poi.name.c_str(), body, 8.0f);
         if (g_app.cfg.autoCompleteOnArrive) {
             completeMission();
         }

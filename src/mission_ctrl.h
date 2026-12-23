@@ -11,6 +11,7 @@ void completeMission();
 void teleportToPoi(int poiIndex);
 void autoDriveToPoi(int poiIndex);
 void stopAutoDrive();
+void unstickPlayer(bool silent = false);
 void missionTick();
 void missionCleanup();
 

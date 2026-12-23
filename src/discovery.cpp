@@ -23,9 +23,9 @@ const char* discoveryModeName(int m) {
 
 const char* discoveryModeDesc(int m) {
     switch (m) {
-        case DISC_ALL_HIDDEN: return "ALL HIDDEN: Alerts when passing hidden cars, cards, safes, loot & missions ([M] to mark).";
-        case DISC_HIGH_VALUE: return "HIGH VALUE: Alerts only for Side Missions, Safes, Hidden Cars, Cards & Unique Weapons.";
-        case DISC_OFF:        return "OFF: No drive-by discovery toast alerts (minimap icons still remain active).";
+        case DISC_ALL_HIDDEN: return "ALL HIDDEN: Compact pill when passing hidden spots (']' Mark, '[' Skip).";
+        case DISC_HIGH_VALUE: return "HIGH VALUE: Compact pill only for Missions, Safes, Cars & Cards (']' Mark, '[' Skip).";
+        case DISC_OFF:        return "OFF (Recommended): Zero screen popups — hidden spots still show cleanly on minimap.";
         default:              return "";
     }
 }
@@ -44,7 +44,7 @@ static bool isEligibleForDiscovery(const Poi& poi, int mode) {
 void discoveryDismissCurrent() {
     if (!g_discovery.active) return;
     if (g_discovery.poiIndex >= 0) {
-        g_cooldownUntil[g_discovery.poiIndex] = GetTickCount64() + 180000ull;
+        g_cooldownUntil[g_discovery.poiIndex] = GetTickCount64() + 600000ull;
     }
     g_discovery = DiscoveryAlert{};
 }
@@ -55,9 +55,6 @@ void discoveryMarkCurrent() {
     discoveryDismissCurrent();
     if (idx >= 0 && idx < static_cast<int>(g_app.pois.size())) {
         activateMission(idx);
-        char msg[160];
-        std::snprintf(msg, sizeof(msg), "Marked on Map: %s", g_app.pois[idx].name.c_str());
-        showNotification(msg);
     }
 }
 
@@ -122,7 +119,7 @@ void discoveryTick() {
         g_discovery.active = true;
         g_discovery.poiIndex = bestIdx;
         g_discovery.shownMs = now;
-        g_discovery.expiresMs = now + 11500ull;
+        g_discovery.expiresMs = now + 6000ull;
     }
 }
 
@@ -138,41 +135,15 @@ void drawDiscoveryAlert() {
     const char* dir = compassDir(dx, dy);
     const uint32_t accent = kCategories[poi.cat].uiColor;
 
-    // Positioned cleanly top-left so it never overlaps minimap (bottom-left) or active mission HUD (top-right)
-    const float x = 0.020f, y = 0.032f, w = 0.285f, h = 0.132f;
-    drawGradient(x, y, w, h, 0x0A0F1CEEu, 0x10182AE6u, 0, 0.010f, 0.0f);
-    drawRect(x, y, 0.0045f, h, accent);
+    // Minimal non-intrusive top-left pill
+    const float x = 0.018f, y = 0.024f, w = 0.240f, h = 0.056f;
+    drawRect(x, y, w, h, 0x090D18C8u);
+    drawRect(x, y, 0.0035f, h, accent);
 
-    // Remaining time bar along top
-    uint64_t now = GetTickCount64();
-    float frac = (g_discovery.expiresMs > now)
-                 ? static_cast<float>(g_discovery.expiresMs - now) / 11500.0f
-                 : 0.0f;
-    if (frac > 1.0f) frac = 1.0f;
-    drawRect(x + 0.005f, y, (w - 0.005f) * frac, 0.003f, accent);
-
-    char hdr[96];
-    std::snprintf(hdr, sizeof(hdr), "NEARBY %s", kCategories[poi.cat].name);
-    drawText(hdr, x + 0.013f, y + 0.010f, 0.014f, accent, 0);
-
-    char distStr[32];
-    std::snprintf(distStr, sizeof(distStr), "%.0f m %s", dist, dir);
-    drawText(distStr, x + w - 0.010f, y + 0.010f, 0.015f, 0xFFFFFFFFu, 2);
-
-    char title[72];
-    std::snprintf(title, sizeof(title), "%.46s", poi.name.c_str());
-    drawText(title, x + 0.013f, y + 0.033f, 0.0185f, 0xFFFFFFFFu, 0);
-
-    char clue[110];
-    if (!poi.desc.empty()) std::snprintf(clue, sizeof(clue), "%.74s", poi.desc.c_str());
-    else std::snprintf(clue, sizeof(clue), "Type: %s — check nearby interior/street!", poi.subType.c_str());
-    drawText(clue, x + 0.013f, y + 0.062f, 0.0132f, 0xCBD5E1FFu, 0);
-
-    // Action button pill
-    drawRect(x + 0.013f, y + h - 0.036f, 0.165f, 0.026f, 0x1D4ED8E0u);
-    drawText("[M] MARK ON MAP", x + 0.095f, y + h - 0.032f, 0.0138f, 0xFFFFFFFFu, 1);
-    drawRect(x + 0.186f, y + h - 0.036f, 0.088f, 0.026f, 0x1E293BE0u);
-    drawText("[N] SKIP", x + 0.230f, y + h - 0.032f, 0.0135f, 0x94A3B8FFu, 1);
+    char line1[88];
+    std::snprintf(line1, sizeof(line1), "%.36s  (%.0fm %s)", poi.name.c_str(), dist, dir);
+    drawText(line1, x + 0.010f, y + 0.008f, 0.0145f, 0xFFFFFFFFu, 0);
+    drawText("] Mark on Map   [ Dismiss", x + 0.010f, y + 0.031f, 0.0122f, accent, 0);
 }
 
 }  // namespace jm

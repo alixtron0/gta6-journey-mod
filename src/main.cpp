@@ -34,6 +34,8 @@ static std::atomic<bool> g_reqMarkDiscovery{false};
 static std::atomic<bool> g_reqDismissDiscovery{false};
 static std::atomic<bool> g_reqNextStep{false};
 static std::atomic<bool> g_reqPrevStep{false};
+static std::atomic<bool> g_reqCancelAutoDrive{false};
+static std::atomic<bool> g_reqUnstick{false};
 
 static void onKeyEvent(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL wasDown, BOOL isUp) {
     if (g_app.menuOpen) {
@@ -45,11 +47,20 @@ static void onKeyEvent(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL wasDown, BOOL isU
         return;
     }
     if (isUp || wasDown) return;
+
+    // Immediately yield manual control if player presses any driving/movement key during Auto-Drive
+    if ((g_app.mission.autoDriving || g_guided.autoDriving) &&
+        (key == 'W' || key == 'A' || key == 'S' || key == 'D' || key == 'F' || key == VK_SPACE || key == VK_ESCAPE)) {
+        g_reqCancelAutoDrive = true;
+        return;
+    }
+
     if (key == static_cast<DWORD>(g_app.cfg.menuKey)) g_reqToggleMenu = true;
     else if (key == static_cast<DWORD>(g_app.cfg.pauseKey)) g_reqTogglePause = true;
     else if (key == static_cast<DWORD>(g_app.cfg.goKey)) g_reqGoTarget = true;
-    else if (g_discovery.active && key == 'M') g_reqMarkDiscovery = true;
-    else if (g_discovery.active && key == 'N') g_reqDismissDiscovery = true;
+    else if (key == VK_F11) g_reqUnstick = true;
+    else if (g_discovery.active && key == VK_OEM_6) g_reqMarkDiscovery = true;     // ']'
+    else if (g_discovery.active && key == VK_OEM_4) g_reqDismissDiscovery = true;  // '['
     else if (g_guided.active && key == VK_NEXT) g_reqNextStep = true;
     else if (g_guided.active && key == VK_PRIOR) g_reqPrevStep = true;
     else if (g_app.playerOnFoot && g_app.nearestSafeIdx >= 0 && g_app.nearestSafeDist <= 14.0f) {
@@ -99,6 +110,10 @@ static void pollPadCombo() {
 }
 
 static void handleQuickGo() {
+    if (g_app.mission.autoDriving || g_guided.autoDriving) {
+        stopAutoDrive();
+        return;
+    }
     if (g_guided.active) {
         guidedAutoDriveStep();
         return;
@@ -106,22 +121,9 @@ static void handleQuickGo() {
     if (g_app.mission.state != MS_IDLE && g_app.mission.poiIndex >= 0) {
         Ped me = PLAYER::PLAYER_PED_ID();
         Vehicle veh = me.valid() ? PED::GET_VEHICLE_PED_IS_USING(me, FALSE) : Vehicle{};
-        if (veh.valid() && !g_app.mission.autoDriving) autoDriveToPoi(g_app.mission.poiIndex);
+        if (veh.valid()) autoDriveToPoi(g_app.mission.poiIndex);
         else teleportToPoi(g_app.mission.poiIndex);
-        return;
     }
-    if (g_app.nearestSafeIdx >= 0 && g_app.nearestSafeDist < 300.0f) {
-        activateMission(g_app.nearestSafeIdx);
-        return;
-    }
-    int best = -1;
-    float bestD = 999999.0f;
-    for (int i = 0; i < static_cast<int>(g_app.pois.size()); ++i) {
-        if (g_app.pois[i].cat != CAT_SIDE_MISSIONS || g_app.pois[i].completed) continue;
-        float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, g_app.pois[i].x, g_app.pois[i].y);
-        if (d < bestD) { bestD = d; best = i; }
-    }
-    if (best >= 0) activateMission(best);
 }
 
 static void scriptMain() {
@@ -137,14 +139,21 @@ static void scriptMain() {
     loadPoiDatabase();
     loadProgress();
 
-    char bootMsg[160];
-    std::snprintf(bootMsg, sizeof(bootMsg), "Journey Mod v1.2 ready (%zu POIs) - F8 Menu | M Mark Discovery", g_app.pois.size());
+    char bootMsg[140];
+    std::snprintf(bootMsg, sizeof(bootMsg), "Journey Mod v1.3.1 ready (%zu POIs) | F8 Menu | F11 Unstick", g_app.pois.size());
     showNotification(bootMsg);
+
+    // Ensure player is unfrozen / not left in a stale AI driving task after a reload
+    bool bootRecovered = false;
 
     for (;;) {
         Ped me = PLAYER::PLAYER_PED_ID();
         g_app.playerValid = me.valid();
         if (g_app.playerValid) {
+            if (!bootRecovered) {
+                bootRecovered = true;
+                unstickPlayer(true);
+            }
             g_app.playerPos = ENTITY::GET_ENTITY_COORDS(me, TRUE);
             g_app.playerHeading = ENTITY::GET_ENTITY_HEADING(me);
             g_app.playerOnFoot = PED::IS_PED_ON_FOOT(me) != 0;
@@ -152,6 +161,8 @@ static void scriptMain() {
 
         pollPadCombo();
 
+        if (g_reqUnstick.exchange(false)) unstickPlayer(false);
+        if (g_reqCancelAutoDrive.exchange(false)) stopAutoDrive();
         if (g_reqToggleMenu.exchange(false)) menuToggle();
         if (g_reqToggleMaster.exchange(false)) {
             g_app.cfg.masterEnabled = !g_app.cfg.masterEnabled;

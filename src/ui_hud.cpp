@@ -50,43 +50,33 @@ static void drawActiveMissionHud() {
     const float dist = std::sqrt(dx * dx + dy * dy);
     const char* dir = compassDir(dx, dy);
 
-    const float x = 0.725f, y = 0.032f, w = 0.255f;
+    const float x = 0.760f, y = 0.024f, w = 0.222f;
     const bool showInlineCode = !poi.code.empty() && (g_app.cfg.safePopupMode != SAFE_POPUP_ENTRY || dist <= 14.0f);
-    const float h = showInlineCode ? 0.162f : 0.132f;
+    const float h = showInlineCode ? 0.082f : 0.056f;
     const uint32_t accent = paused ? 0x94A3B8FFu : kCategories[poi.cat].uiColor;
 
-    drawGradient(x, y, w, h, 0x0B101CE8u, 0x111827E0u, 0, 0.008f, 0.0f);
-    drawRect(x, y, 0.0045f, h, accent);
+    drawRect(x, y, w, h, 0x090D18C8u);
+    drawRect(x, y, 0.0035f, h, accent);
 
-    char hdr[96];
-    const char* status = paused ? "PAUSED" : (g_app.mission.autoDriving ? "AUTO-DRIVE" : "ACTIVE");
-    std::snprintf(hdr, sizeof(hdr), "JOURNEY [%s]  %s", status, kCategories[poi.cat].name);
-    drawText(hdr, x + 0.012f, y + 0.009f, 0.0145f, accent, 0);
+    char hdr[64];
+    const char* status = paused ? "PAUSED" : (g_app.mission.autoDriving ? "AUTO-DRIVE" : kCategories[poi.cat].name);
+    std::snprintf(hdr, sizeof(hdr), "%s", status);
+    drawText(hdr, x + 0.010f, y + 0.006f, 0.0125f, accent, 0);
 
     char distTxt[32];
-    if (dist >= 1000.0f) std::snprintf(distTxt, sizeof(distTxt), "%.2f km %s", dist / 1000.0f, dir);
+    if (dist >= 1000.0f) std::snprintf(distTxt, sizeof(distTxt), "%.1f km %s", dist / 1000.0f, dir);
     else std::snprintf(distTxt, sizeof(distTxt), "%.0f m %s", dist, dir);
-    drawText(distTxt, x + w - 0.010f, y + 0.009f, 0.0155f, 0xFFFFFFFFu, 2);
+    drawText(distTxt, x + w - 0.009f, y + 0.006f, 0.0135f, 0xFFFFFFFFu, 2);
 
-    char title[72];
-    std::snprintf(title, sizeof(title), "%.52s", poi.name.c_str());
-    drawText(title, x + 0.012f, y + 0.033f, 0.0195f, 0xFFFFFFFFu, 0);
+    char title[64];
+    std::snprintf(title, sizeof(title), "%.36s", poi.name.c_str());
+    drawText(title, x + 0.010f, y + 0.026f, 0.016f, 0xFFFFFFFFu, 0);
 
-    float nextY = y + 0.062f;
     if (showInlineCode) {
-        drawRect(x + 0.012f, nextY, w - 0.024f, 0.028f, 0x3A2A08E0u);
-        char codeLine[96];
-        std::snprintf(codeLine, sizeof(codeLine), "SAFE / VAULT CODE:  %s", poi.code.c_str());
-        drawText(codeLine, x + 0.020f, nextY + 0.005f, 0.0175f, 0xFFD95AFFu, 0);
-        nextY += 0.034f;
+        char codeLine[64];
+        std::snprintf(codeLine, sizeof(codeLine), "CODE: %s", poi.code.c_str());
+        drawText(codeLine, x + 0.010f, y + 0.052f, 0.0155f, 0xFFD95AFFu, 0);
     }
-
-    char desc[100];
-    if (!poi.desc.empty()) std::snprintf(desc, sizeof(desc), "%.78s", poi.desc.c_str());
-    else std::snprintf(desc, sizeof(desc), "Category: %s", poi.subType.c_str());
-    drawText(desc, x + 0.012f, nextY, 0.0135f, 0xCBD5E1FFu, 0);
-
-    drawText("F8: Menu   F9: Pause/Resume   F10: Go", x + 0.012f, y + h - 0.023f, 0.0125f, 0x94A3B8FFu, 0);
 }
 
 static void drawSafePasswordPopup() {
@@ -108,30 +98,21 @@ static void drawSafePasswordPopup() {
     const Poi& poi = g_app.pois[idx];
     if (poi.code.empty() && mode == SAFE_POPUP_NEARBY) return;
 
-    // Sleek keypad-companion card at top-center (keeps center keypad clear!)
-    const float w = 0.34f, h = 0.118f;
-    const float x = 0.5f - w * 0.5f, y = 0.030f;
+    // Compact gold code pill at top-center (Esc dismisses)
+    const float w = 0.25f, h = 0.082f;
+    const float x = 0.5f - w * 0.5f, y = 0.024f;
 
-    drawGradient(x, y, w, h, 0x181205F2u, 0x0B0F1AEAu, 0, 0.012f, 0.0f);
-    drawGradient(x, y, w, h, 0xFFD147E0u, 0xFF8C38E0u, 1, 0.012f, 0.0022f);
-
-    drawText(mode == SAFE_POPUP_ENTRY ? "KEYPAD / VAULT ENTRY DETECTED" : "SAFE / VAULT PASSWORD",
-             0.5f, y + 0.009f, 0.0135f, 0xFBBF24FFu, 1);
+    drawRect(x, y, w, h, 0x101218DCu);
+    drawRect(x, y, w, 0.003f, 0xFFD147FFu);
 
     char codeBuf[96];
     if (!poi.code.empty()) formatSpacedCode(poi.code, codeBuf, sizeof(codeBuf));
     else std::snprintf(codeBuf, sizeof(codeBuf), "DYNAMIC / CHECK CLUE");
-    drawText(codeBuf, 0.5f, y + 0.030f, 0.031f, 0xFFFFFFFFu, 1);
+    drawText(codeBuf, 0.5f, y + 0.012f, 0.028f, 0xFFD95AFFu, 1);
 
-    char sub[128];
-    std::snprintf(sub, sizeof(sub), "%.52s", poi.name.c_str());
-    drawText(sub, 0.5f, y + 0.072f, 0.015f, 0xFDE68AFFu, 1);
-
-    if (!poi.desc.empty()) {
-        char clue[120];
-        std::snprintf(clue, sizeof(clue), "%.86s", poi.desc.c_str());
-        drawText(clue, 0.5f, y + 0.094f, 0.0128f, 0xCBD5E1FFu, 1);
-    }
+    char sub[96];
+    std::snprintf(sub, sizeof(sub), "%.44s  (Esc: Hide)", poi.name.c_str());
+    drawText(sub, 0.5f, y + 0.052f, 0.013f, 0xE2E8F0FFu, 1);
 }
 
 static void draw3dWorldBeacons() {

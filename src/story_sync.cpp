@@ -290,7 +290,9 @@ void preparePoiCondition(int poiIndex) {
         return;
     }
     activateMission(poiIndex);
-    hudHint("Mission Prep", ev.reason, 6.0f);
+    char msg[180];
+    std::snprintf(msg, sizeof(msg), "%s: %.120s", poi.name.c_str(), ev.reason);
+    showNotification(msg);
 }
 
 const char* missionFilterName(int f) {

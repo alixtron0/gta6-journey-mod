@@ -200,12 +200,12 @@ void loadConfig() {
     c.showCompleted = (c.mapStatusFilter == MSFILT_ALL);
     c.liveEntityRadar = GetPrivateProfileIntA("General", "live_entity_radar", 1, p) != 0;
     c.showHud = GetPrivateProfileIntA("HUD", "show_hud", 1, p) != 0;
-    c.beaconMode = GetPrivateProfileIntA("HUD", "beacon_mode", BEACON_ACTIVE_ONLY, p);
-    if (c.beaconMode < 0 || c.beaconMode > BEACON_ALL_NEARBY) c.beaconMode = BEACON_ACTIVE_ONLY;
+    c.beaconMode = GetPrivateProfileIntA("HUD", "beacon_mode", BEACON_OFF, p);
+    if (c.beaconMode < 0 || c.beaconMode > BEACON_ALL_NEARBY) c.beaconMode = BEACON_OFF;
     c.safePopupMode = GetPrivateProfileIntA("HUD", "safe_popup_mode", SAFE_POPUP_ENTRY, p);
     if (c.safePopupMode < 0 || c.safePopupMode > SAFE_POPUP_OFF) c.safePopupMode = SAFE_POPUP_ENTRY;
-    c.discoveryMode = GetPrivateProfileIntA("HUD", "discovery_mode", 0, p);
-    if (c.discoveryMode < 0 || c.discoveryMode > 2) c.discoveryMode = 0;
+    c.discoveryMode = GetPrivateProfileIntA("HUD", "discovery_mode", 2, p);
+    if (c.discoveryMode < 0 || c.discoveryMode > 2) c.discoveryMode = 2;
     c.discoveryRange = static_cast<float>(GetPrivateProfileIntA("HUD", "discovery_range", 85, p));
     if (c.discoveryRange < 45.0f) c.discoveryRange = 45.0f;
     if (c.discoveryRange > 160.0f) c.discoveryRange = 160.0f;

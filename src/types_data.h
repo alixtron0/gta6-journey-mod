@@ -112,9 +112,9 @@ struct Config {
     bool showCompleted = false;
     bool liveEntityRadar = true;
     bool showHud = true;
-    int beaconMode = BEACON_ACTIVE_ONLY;
+    int beaconMode = BEACON_OFF;
     int safePopupMode = SAFE_POPUP_ENTRY;
-    int discoveryMode = 0;       // 0=All Hidden, 1=High Value, 2=Off
+    int discoveryMode = 2;       // 0=All Hidden, 1=High Value, 2=Off (quiet minimap-only default)
     float discoveryRange = 85.0f;
     float autoDriveSpeed = 24.0f;
     bool autoCompleteOnArrive = false;

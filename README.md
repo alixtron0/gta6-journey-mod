@@ -87,7 +87,8 @@
 | Switch Tabs | `Q / E` or `Tab` | `LB / RB` (`L1 / R1`) |
 | Navigate & Adjust Values | `Arrow Keys` / `WASD` / `Numpad` | `D-Pad` |
 | Select / Activate / Toggle | `Enter` / `Space` / `Num 5` | `A` (`Cross`) |
-| Mark / Skip Nearby Drive-By Discovery Alert | `M` / `N` | — |
+| Mark / Skip Optional Discovery Pill | `]` / `[` | — |
+| Emergency Unstick / Free Player Control | `F11` | — |
 | Next / Previous Step in Guided Journey | `PageDown` / `PageUp` | Menu > Missions |
 | Prepare Mission Condition (e.g. Set Night 22:00) | `P` | Menu > Missions |
 | Instant Teleport to Highlighted POI | `T` | `X` (`Square`) |

@@ -201,6 +201,36 @@ TitleFlow storyTitleFlow(const char* title) {
     return r;
 }
 
+const char* storyTitleOfPoi(int poiIndex) {
+    if (poiIndex < 0 || poiIndex >= static_cast<int>(g_app.pois.size())) return nullptr;
+    const char* t = storyMatchTitle(g_app.pois[poiIndex].name);
+    if (!t || storyTitleFlow(t).matched == 0) return nullptr;
+    return t;
+}
+
+// Re-opens a mission's first story node with the game's own flow jump, even when it is already finished
+bool storyForceStartTitle(const char* title) {
+    if (!title || !title[0]) return false;
+    if (!g_flow.valid) { jmToast("Story flow not readable right now", 0xF87171FFu); return false; }
+    if (g_flow.inMission) { jmToast("Finish or leave your current mission first", 0xF87171FFu); return false; }
+    uint32_t node = 0;
+    int best = 1 << 30;
+    for (const StoryMission& m : kStory) {
+        if (m.title && std::strcmp(m.title, title) == 0 && m.order < best) { best = m.order; node = m.node; }
+    }
+    if (!node) return false;
+    char line[96];
+    std::snprintf(line, sizeof(line), "jump %08X timeout=6000", node);
+    static char out[4096];
+    out[0] = '\0';
+    const int ok = flowRun(line, out, sizeof(out));
+    logMsg("Force start '%s' via '%s' -> %d: %.400s", title, line, ok, out);
+    storySyncTick(true);
+    jmToast(ok ? "Story jump sent: the mission should be available again" : "Story jump refused (see JourneyMod.log)",
+            ok ? 0x4ADE80FFu : 0xF87171FFu, 3500);
+    return ok != 0;
+}
+
 bool storyTitleDone(const char* title) {
     if (!g_flow.valid || !title || !title[0]) return false;
     const TitleFlow t = storyTitleFlow(title);

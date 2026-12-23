@@ -27,6 +27,8 @@
 namespace jm {
 
 MenuState g_menu;
+static int g_forceArmIdx = -1;
+static uint64_t g_forceArmUntil = 0;
 
 static int currentRowCount() {
     switch (g_menu.tab) {
@@ -152,7 +154,8 @@ static void triggerRowAction(int isGuided, int idx) {
     if (g_menu.rowAction == ACT_TRACK && menuSelectedRowTracked()) { g_menu.pending = {5, -1}; return; }
     if (!isGuided && g_menu.rowAction == ACT_FORCE) { g_menu.pending = {14, idx}; return; }
     if (!isGuided && g_menu.rowAction == ACT_MARKDONE) { g_menu.pending = {15, idx}; return; }
-    if (isGuided && (g_menu.rowAction == ACT_FORCE || g_menu.rowAction == ACT_MARKDONE)) { g_menu.pending = {9, idx}; return; }
+    if (isGuided && g_menu.rowAction == ACT_FORCE) { g_menu.pending = {16, idx}; return; }
+    if (isGuided && g_menu.rowAction == ACT_MARKDONE) { g_menu.pending = {9, idx}; return; }
     if (isGuided) {
         if (g_menu.rowAction == ACT_TRACK) g_menu.pending = {9, idx};
         else if (g_menu.rowAction == ACT_TELEPORT) g_menu.pending = {11, idx};
@@ -326,8 +329,45 @@ void menuProcessPending() {
                 guidedStop();
                 activateMission(req.poiIndex);
                 g_app.blipsDirty = true;
-                jmToast("Forced: tracking even though done/locked", 0xFFD95AFFu);
-                menuClose();
+                const char* title = storyTitleOfPoi(req.poiIndex);
+                const uint64_t now = GetTickCount64();
+                if (title) {
+                    if (g_forceArmIdx == req.poiIndex && now < g_forceArmUntil) {
+                        g_forceArmIdx = -1;
+                        menuClose();
+                        storyForceStartTitle(title);
+                    } else {
+                        g_forceArmIdx = req.poiIndex;
+                        g_forceArmUntil = now + 8000;
+                        jmToast("Press Enter again to JUMP the story flow and re-open this mission", 0xFFD95AFFu, 5000);
+                    }
+                } else {
+                    jmToast("Forced: tracking even though done/locked", 0xFFD95AFFu);
+                    menuClose();
+                }
+            }
+            break;
+        case 16:
+            if (req.poiIndex >= 0 && req.poiIndex < kGuidedJourneyCount) {
+                const char* title = kGuidedJourneys[req.poiIndex].storyTitle;
+                const bool linked = title && title[0] && storyTitleFlow(title).matched > 0;
+                const uint64_t now = GetTickCount64();
+                const int key = 1000 + req.poiIndex;
+                if (linked && g_forceArmIdx == key && now < g_forceArmUntil) {
+                    g_forceArmIdx = -1;
+                    guidedStart(req.poiIndex);
+                    menuClose();
+                    storyForceStartTitle(title);
+                } else {
+                    guidedStart(req.poiIndex);
+                    if (linked) {
+                        g_forceArmIdx = key;
+                        g_forceArmUntil = now + 8000;
+                        jmToast("Route started. Press Enter again to JUMP the story flow and re-open it", 0xFFD95AFFu, 5000);
+                    } else {
+                        menuClose();
+                    }
+                }
             }
             break;
         case 15:

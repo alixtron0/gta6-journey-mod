@@ -130,7 +130,24 @@ static bool isSelectableItemRow() {
     return false;
 }
 
+bool menuSelectedRowTracked() {
+    int idx = -1;
+    bool guided = false;
+    if (g_menu.tab == TAB_MISSIONS && g_menu.missionFilter == MFILT_GUIDED && g_menu.sel >= 6) { guided = true; idx = g_menu.sel - 6; }
+    else if (g_menu.tab == TAB_MISSIONS && g_menu.missionFilter != MFILT_LIVE_FLOW && g_menu.sel >= 6) {
+        int li = g_menu.sel - 6;
+        if (li < static_cast<int>(g_menu.listIndices.size())) idx = g_menu.listIndices[li];
+    } else if ((g_menu.tab == TAB_SAFES || g_menu.tab == TAB_NEARBY) && g_menu.sel >= 1) {
+        int li = g_menu.sel - 1;
+        if (li < static_cast<int>(g_menu.listIndices.size())) idx = g_menu.listIndices[li];
+    }
+    if (idx < 0) return false;
+    if (guided) return g_guided.active && g_guided.defIndex == idx;
+    return g_app.mission.state != MS_IDLE && g_app.mission.poiIndex == idx;
+}
+
 static void triggerRowAction(int isGuided, int idx) {
+    if (g_menu.rowAction == ACT_TRACK && menuSelectedRowTracked()) { g_menu.pending = {5, -1}; return; }
     if (isGuided) {
         if (g_menu.rowAction == ACT_TRACK) g_menu.pending = {9, idx};
         else if (g_menu.rowAction == ACT_TELEPORT) g_menu.pending = {11, idx};

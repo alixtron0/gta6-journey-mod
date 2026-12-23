@@ -144,7 +144,7 @@ void menuDraw() {
         drawRect(x + 0.009f, listY, w - 0.018f, 0.026f, 0x151E33DCu);
         drawText("Enter Action (Left/Right):", x + 0.016f, listY + 0.005f, 0.0122f, 0x94A3B8FFu, 0);
         char actBuf[48];
-        std::snprintf(actBuf, sizeof(actBuf), "< %s >", actionModeName(g_menu.rowAction));
+        std::snprintf(actBuf, sizeof(actBuf), "< %s >", (g_menu.rowAction == ACT_TRACK && menuSelectedRowTracked()) ? "STOP TRACKING" : actionModeName(g_menu.rowAction));
         drawText(actBuf, x + w - 0.016f, listY + 0.005f, 0.0128f, 0xFFD95AFFu, 2);
         listY += 0.031f;
     }

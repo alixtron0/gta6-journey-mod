@@ -50,5 +50,6 @@ void menuBlockNavKeysThisFrame();
 void menuHandleKey(DWORD key, BOOL isUp);
 void menuProcessPending();
 void menuDraw();
+bool menuSelectedRowTracked();
 
 }  // namespace jm

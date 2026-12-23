@@ -1,0 +1,108 @@
+<p align="center">
+  <img src="assets/hero-banner.svg" alt="Journey Mod for GTA VI" width="100%"/>
+</p>
+
+<p align="center">
+  <a href="https://github.com/alixtron0/gta6-journey-mod/releases/latest"><img src="https://img.shields.io/github/v/release/alixtron0/gta6-journey-mod?color=ff4fa3&style=for-the-badge" alt="Latest Release"/></a>
+  <img src="https://img.shields.io/badge/GTA%20VI-Build%201.0.2.1-38e8ff?style=for-the-badge" alt="GTA VI Build"/>
+  <img src="https://img.shields.io/badge/ViceHook-0.29.2%2B-ffd147?style=for-the-badge" alt="ViceHook"/>
+  <img src="https://img.shields.io/badge/POIs-7%2C612-4ade80?style=for-the-badge" alt="POIs"/>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-a78bfa?style=for-the-badge" alt="MIT License"/></a>
+</p>
+
+**Journey Mod** is a standalone C++17 `.asi` plugin for **Grand Theft Auto VI (Story Mode)** running under **ViceHook** (VODKA, larp, VIctory, darner). It turns your pause map, minimap, and HUD into a complete Leonida exploration companion — tracking side missions, hidden loot spots, standout vehicles, collectibles, and **context-aware safe/vault passwords** with a clean tabbed settings menu and zero external DLL dependencies.
+
+<p align="center">
+  <img src="assets/features-demo.svg" alt="Journey Mod Keypad Password Overlay and Active Mission HUD" width="100%"/>
+</p>
+
+---
+
+## Features
+
+- **Context-Aware Vault, Safe & Door Password Shower**
+  - Default **`ENTRY MODE`** stays completely out of your way while exploring or driving — the gold keypad password overlay pops up automatically only when you stand right in front of a safe, vault, bunker, or keypad door and open the password/keypad entry mode (detected via scripted camera transition, scenario state, or interact press).
+  - Switchable anytime in **Settings**: `ENTRY MODE` | `AT DOOR (<12m)` | `NEARBY (<65m)` | `OFF`.
+  - Built-in **Safes & Codes** browser tab sorted live by distance, covering **417 safes/vaults** including **77+ fixed static safe, bunker, and keypad passwords**.
+- **Thematic Map & Minimap Icons (Plus Optional Custom `.ztd` Icon Pack)**
+  - Replaces generic `?` markers with distinct native GTA VI vector icons across both the pause map and minimap: padlock (`blip_lock`), bank (`blip_location_bank`), container (`blip_container`), cash bag (`blip_cash_bag`), car (`blip_car`), weapon (`blip_weapon_pistol`), skull (`blip_emoji_skull`), star (`blip_wanted_star`), and objective (`blip_objective`).
+  - Active targets pulse automatically (`blip_modifier_pulse_forever`).
+  - Supports **custom map icons** automatically if `vicerpf_mods.dll` streams `loose\JourneyMod\stream\journeymod_icons.ztd`.
+- **Full Mission & Destination Control**
+  - **Activate** any side mission, safe, loot box, standout car, or hidden event from the menu.
+  - **Hold / Pause & Resume** (`F9`) without losing your active destination.
+  - **Deactivate / Cancel** or **Mark Completed** (persisted in `JourneyMod_progress.txt`).
+  - **AI Auto-Drive (`G` / `F10`)**: Snaps to the nearest Leonida road node and drives your vehicle there using GTA VI traffic driving style `0x104087`.
+  - **Safe Teleport (`T` / `F10`)**: Streams ground collision and lands you (or your vehicle) safely on the surface.
+- **Tabbed Direct2D Settings Menu + Native Pause Menu Integration**
+  - Five tabs: **Map & Minimap**, **Missions**, **Safes & Codes**, **Nearby Radar**, and **Settings**.
+  - Live **two-line description inspector** at the bottom of the menu explaining every option and what each selected value does.
+  - Also registers a native **Pause > Settings > Journey Mod** tab.
+  - Full keyboard + Xbox / PlayStation controller support, persistent `JourneyMod.ini`, and one-click **Hot-Reload**.
+
+---
+
+## Tracked Categories (7,612 POIs)
+
+| Category | Count | Map Icon | Default Mode | What's Included |
+| :--- | ---: | :--- | :--- | :--- |
+| **Side Missions** | 63 | Objective (Pink) | `ALL` | Hidden side mission triggers with start instructions |
+| **Safes & Vaults** | 417 | Padlock / Bank (Gold) | `NEARBY` | Locked safes, banks, bunkers, keypads & passwords |
+| **Loot Spots** | 1,637 | Container (Yellow) | `NEARBY` | Yellow Loot Boxes, SCOOP Containers, Treasures, Watches |
+| **Hidden Stashes** | 571 | Cash Bag (Orange) | `NEARBY` | Hidden Packages, Towable ATMs, Smash 'n' Grabs |
+| **Hidden Cars** | 952 | Car (Light Blue) | `NEARBY` | Rare & standout vehicles parked across Leonida |
+| **Weapons & Gear** | 480 | Pistol (Red) | `OFF` | Unique weapons, weapon pickups & clothing pickups |
+| **Hidden Events** | 1,581 | Skull (Purple) | `CLOSEST` | Gang operations, Easter eggs, random events & WAiNK |
+| **Collectibles** | 1,289 | Star (Green) | `OFF` | Cocaine Flamingos, Cards, Doubloons, Meteorites, Mags |
+| **Activities** | 622 | Activity (White) | `OFF` | Stunt jumps, bridges, knife flights, races & hoops |
+| **Live Pickup Radar** | Live | Cash (Green) | `ON` | Dynamic `worldGetAll` scanner for spawned world pickups |
+
+---
+
+## Controls & Hotkeys
+
+| Action | Keyboard | Controller (Xbox / PlayStation) |
+| :--- | :--- | :--- |
+| Open / Close Journey Menu | `F8` | `LB + D-Pad Up` (`L1 + Up`) |
+| Switch Tabs | `Q / E` or `Tab` | `LB / RB` (`L1 / R1`) |
+| Navigate & Adjust Values | `Arrow Keys` / `WASD` / `Numpad` | `D-Pad` |
+| Select / Activate / Toggle | `Enter` / `Space` / `Num 5` | `A` (`Cross`) |
+| Instant Teleport to Highlighted POI | `T` | `X` (`Square`) |
+| AI Auto-Drive to Highlighted POI | `G` | `Y` (`Triangle`) |
+| Hold / Pause or Resume Active Mission | `F9` | Pause > Settings > Journey Mod |
+| Quick Go (Auto-Drive in Car / Teleport On Foot) | `F10` | Menu > Missions |
+| Hot-Reload Plugin (Without Restarting Game) | `Insert` | Menu > Settings > Hot-Reload |
+
+---
+
+## Installation
+
+1. Install [**ViceHook**](https://github.com/0x000NULL/vicehook/releases) (`0.29.2` or newer) for your GTA VI runner (VODKA, larp, VIctory, or darner).
+2. Download the latest `JourneyMod-v1.0.0.zip` from [**Releases**](https://github.com/alixtron0/gta6-journey-mod/releases/latest).
+3. Copy `JourneyMod.asi` and the `JourneyMod\` folder (`JourneyMod_data.tsv`) into your runner's `mods\` directory (e.g. `%LOCALAPPDATA%\VODKA\mods\`).
+4. Start GTA VI — or if the game is already open, press **`Insert`** to hot-reload live.
+5. Press **`F8`** to open Journey Mod.
+
+### Optional Custom Map Icon Pack (`.ztd`)
+If you use `vicerpf_mods.dll`, place a texture dictionary at `mods\loose\JourneyMod\stream\journeymod_icons.ztd` containing white-on-transparent textures named `jm_side`, `jm_safe`, `jm_loot`, `jm_stash`, `jm_car`, `jm_weapon`, `jm_event`, `jm_collect`, `jm_act`. Journey Mod loads them automatically on startup and tints each icon by category color.
+
+---
+
+## Building from Source
+
+Requires **MinGW-w64 x64 (`g++` + `dlltool`)** on `PATH` (no MSVC required):
+
+```bat
+build.bat
+```
+
+`build.bat` generates `build\libViceHook.a` from `include\vicehook\ViceHook.def`, statically links the C++ runtime so `JourneyMod.asi` has zero external DLL dependencies, and automatically copies the output to `%LOCALAPPDATA%\VODKA\mods\` ready for instant `Insert` hot-reload.
+
+---
+
+## Credits & Disclaimer
+
+- Offline Story Mode only — never touches online play and contains no game files.
+- Built on the [**ViceHook SDK**](https://github.com/0x000NULL/vicehook) (MIT) and GTA VI NativeDB (CC BY 4.0).
+- Community world POI data adapted from open-source Leonida map datasets (`fbritoferreira/gta6` & `SideMissionMarkers`).
+- Not affiliated with Rockstar Games or Take-Two Interactive.

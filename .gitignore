@@ -1,0 +1,11 @@
+build/
+*.asi
+*.lib
+*.a
+*.obj
+*.o
+*.log
+*.ini
+*_progress.txt
+.vscode/
+.vs/

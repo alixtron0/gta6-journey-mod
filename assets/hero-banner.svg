@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 320" width="1100" height="320">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070b14"/>
+      <stop offset="55%" stop-color="#11182c"/>
+      <stop offset="100%" stop-color="#1c0f24"/>
+    </linearGradient>
+    <linearGradient id="neon" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ff4fa3"/>
+      <stop offset="50%" stop-color="#ffd147"/>
+      <stop offset="100%" stop-color="#38e8ff"/>
+    </linearGradient>
+    <linearGradient id="sweep" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38e8ff" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#38e8ff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#38e8ff" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1100" height="320" rx="18" fill="url(#bg)"/>
+  <rect width="1100" height="320" rx="18" fill="url(#grid)"/>
+  <rect x="0" y="0" width="1100" height="5" rx="2" fill="url(#neon)"/>
+
+  <!-- Animated Radar on Right -->
+  <g transform="translate(885, 160)">
+    <circle r="112" fill="#09101d" stroke="#38e8ff" stroke-opacity="0.25" stroke-width="1.5"/>
+    <circle r="76" fill="none" stroke="#38e8ff" stroke-opacity="0.18" stroke-dasharray="4 4"/>
+    <circle r="40" fill="none" stroke="#38e8ff" stroke-opacity="0.18"/>
+    <line x1="-112" y1="0" x2="112" y2="0" stroke="#38e8ff" stroke-opacity="0.14"/>
+    <line x1="0" y1="-112" x2="0" y2="112" stroke="#38e8ff" stroke-opacity="0.14"/>
+
+    <!-- Rotating sweep wedge -->
+    <g>
+      <path d="M 0 0 L 0 -110 A 110 110 0 0 1 95 -55 Z" fill="url(#sweep)"/>
+      <line x1="0" y1="0" x2="0" y2="-110" stroke="#38e8ff" stroke-width="2" filter="url(#glow)"/>
+      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="5s" repeatCount="indefinite"/>
+    </g>
+
+    <!-- Animated pulsing POI blips -->
+    <g transform="translate(-48, -32)">
+      <circle r="6" fill="#ff4fa3" filter="url(#glow)">
+        <animate attributeName="r" values="5;8;5" dur="2.1s" repeatCount="indefinite"/>
+      </circle>
+      <circle r="14" fill="none" stroke="#ff4fa3" stroke-opacity="0.6">
+        <animate attributeName="r" values="6;18" dur="2.1s" repeatCount="indefinite"/>
+        <animate attributeName="stroke-opacity" values="0.8;0" dur="2.1s" repeatCount="indefinite"/>
+      </circle>
+    </g>
+    <g transform="translate(52, -24)">
+      <circle r="6" fill="#ffd147" filter="url(#glow)">
+        <animate attributeName="r" values="5;8;5" dur="2.6s" repeatCount="indefinite"/>
+      </circle>
+      <circle r="14" fill="none" stroke="#ffd147" stroke-opacity="0.6">
+        <animate attributeName="r" values="6;18" dur="2.6s" repeatCount="indefinite"/>
+        <animate attributeName="stroke-opacity" values="0.8;0" dur="2.6s" repeatCount="indefinite"/>
+      </circle>
+    </g>
+    <g transform="translate(26, 56)">
+      <circle r="5.5" fill="#38e8ff" filter="url(#glow)"/>
+    </g>
+    <g transform="translate(-60, 44)">
+      <circle r="5" fill="#fb923c" filter="url(#glow)"/>
+    </g>
+    <g transform="translate(-14, 72)">
+      <circle r="4.5" fill="#4ade80" filter="url(#glow)"/>
+    </g>
+    <!-- Player chevron -->
+    <polygon points="0,-8 6,6 0,2 -6,6" fill="#ffffff"/>
+  </g>
+
+  <!-- Title & Copy -->
+  <g transform="translate(54, 62)">
+    <rect x="0" y="0" width="236" height="28" rx="14" fill="#ff4fa3" fill-opacity="0.16" stroke="#ff4fa3" stroke-opacity="0.55"/>
+    <text x="118" y="19" text-anchor="middle" fill="#ff85c0" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1.8">GTA VI  •  VICEHOOK PLUGIN</text>
+
+    <text x="0" y="88" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="56" font-weight="800" letter-spacing="1.5">JOURNEY MOD</text>
+    <text x="0" y="126" fill="url(#neon)" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700">Leonida Map Tracker, Vault Password Shower &amp; Mission Companion</text>
+    <text x="0" y="162" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="15.5">7,612 tracked POIs across 9 thematic icon categories • Context-aware keypad codes</text>
+    <text x="0" y="185" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="15">Activate, Pause/Hold, AI Auto-Drive &amp; Teleport • Built-in Hot-Reload • Zero Dependencies</text>
+
+    <!-- Pills -->
+    <g transform="translate(0, 206)" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="600">
+      <rect x="0" y="0" width="128" height="30" rx="8" fill="#162238" stroke="#38e8ff" stroke-opacity="0.45"/>
+      <text x="64" y="20" text-anchor="middle" fill="#7dd3fc">F8  Open Menu</text>
+
+      <rect x="140" y="0" width="144" height="30" rx="8" fill="#162238" stroke="#ffd147" stroke-opacity="0.45"/>
+      <text x="212" y="20" text-anchor="middle" fill="#fde68a">F9  Hold / Resume</text>
+
+      <rect x="296" y="0" width="150" height="30" rx="8" fill="#162238" stroke="#ff4fa3" stroke-opacity="0.45"/>
+      <text x="371" y="20" text-anchor="middle" fill="#f9a8d4">F10  Drive / Warp</text>
+
+      <rect x="458" y="0" width="148" height="30" rx="8" fill="#162238" stroke="#4ade80" stroke-opacity="0.45"/>
+      <text x="532" y="20" text-anchor="middle" fill="#86efac">Ins  Hot Reload</text>
+    </g>
+  </g>
+</svg>

@@ -13,26 +13,26 @@ namespace jm {
 
 AppState g_app;
 
-// Thematic GTA VI vector sprites (with custom .ztd override texture names)
+// Verified non-dot GTA VI blips.ztd shapes + bespoke journeymod_icons.ztd texture slots
 const CategoryMeta kCategories[kCatCount] = {
     {"Side Missions",  "Optional story & stranger side missions across Leonida.",
-     "blip_objective",      "jm_side",    VH_MARKER_COLOUR_PINK,       0xFF66B2FFu, MODE_ALL},
+     "blip_new_item_star",                  "player_status_special_ability",          VH_MARKER_COLOUR_PINK,       0xFF66B2FFu, MODE_ALL},
     {"Safes & Vaults", "Locked safes, bank vaults, bunkers and keypad doors.",
-     "blip_lock",           "jm_safe",    VH_MARKER_COLOUR_GOLD,       0xFFD147FFu, MODE_NEARBY},
+     "blip_ambient_safe",                   "player_status_health",                   VH_MARKER_COLOUR_GOLD,       0xFFD147FFu, MODE_NEARBY},
     {"Loot Spots",     "Yellow loot boxes, SCOOP containers, treasures & watches.",
-     "blip_container",      "jm_loot",    VH_MARKER_COLOUR_YELLOW,     0xFFE066FFu, MODE_NEARBY},
+     "blip_ambient_treasure_chest",         "player_status_cash_bag",                 VH_MARKER_COLOUR_YELLOW,     0xFFE066FFu, MODE_NEARBY},
     {"Hidden Stashes", "Hidden packages, towable ATMs and Smash 'n' Grabs.",
-     "blip_cash_bag",       "jm_stash",   VH_MARKER_COLOUR_ORANGE,     0xFF9E44FFu, MODE_NEARBY},
+     "blip_bag_jewelry",                    "player_status_jewelry_bag",              VH_MARKER_COLOUR_ORANGE,     0xFF9E44FFu, MODE_NEARBY},
     {"Hidden Cars",    "Rare, unique and standout vehicles parked around the map.",
-     "blip_car",            "jm_car",     VH_MARKER_COLOUR_LIGHT_BLUE, 0x5DD5F0FFu, MODE_NEARBY},
+     "blip_ambient_car_sports",             "player_status_vehicle",                  VH_MARKER_COLOUR_LIGHT_BLUE, 0x5DD5F0FFu, MODE_NEARBY},
     {"Weapons & Gear", "Unique weapons, hidden weapon pickups and clothing drops.",
-     "blip_weapon_pistol",  "jm_weapon",  VH_MARKER_COLOUR_RED,        0xF25C66FFu, MODE_NEARBY},
+     "blip_ambient_weapon_locker",          "player_status_danger",                   VH_MARKER_COLOUR_RED,        0xF25C66FFu, MODE_NEARBY},
     {"Hidden Events",  "Gang operations, secret encounters, Easter eggs & WAiNK.",
-     "blip_emoji_skull",    "jm_event",   VH_MARKER_COLOUR_PURPLE,     0xC490FFFFu, MODE_CLOSEST},
+     "blip_activity_shooting_range_alien",  "player_status_overpowered_background_glow", VH_MARKER_COLOUR_PURPLE, 0xC490FFFFu, MODE_CLOSEST},
     {"Collectibles",   "Cocaine flamingos, cards, doubloons, meteorites & mags.",
-     "blip_wanted_star",    "jm_collect", VH_MARKER_COLOUR_GREEN,      0x5CD678FFu, MODE_NEARBY},
+     "blip_collectible_card",               "player_status_drug_bag",                 VH_MARKER_COLOUR_GREEN,      0x5CD678FFu, MODE_NEARBY},
     {"Activities",     "Stunt jumps, races, under-bridge flights and mini-games.",
-     "blip_location_gym",   "jm_act",     VH_MARKER_COLOUR_WHITE,      0xE2E8F0FFu, MODE_OFF}
+     "blip_trophy",                         "player_status_oxygen",                   VH_MARKER_COLOUR_WHITE,      0xE2E8F0FFu, MODE_OFF}
 };
 
 uint32_t joaat32(const char* s) {
@@ -91,19 +91,25 @@ const char* safePopupModeDesc(int m) {
 
 const char* iconStyleName(int m) {
     switch (m) {
-        case ICON_DISTINCT: return "THEMATIC ICONS";
-        case ICON_COMPACT:  return "COMPACT DOTS";
-        case ICON_CUSTOM:   return "CUSTOM ZTD PACK";
-        default:            return "THEMATIC ICONS";
+        case ICON_UNIQUE:   return g_app.customIconsLoaded ? "JOURNEY CUSTOM (.ZTD)" : "JOURNEY UNIQUE";
+        case ICON_THEMATIC: return "GTA VI THEMATIC";
+        case ICON_DIAMONDS: return "CLEAN DIAMONDS";
+        default:            return "JOURNEY UNIQUE";
     }
 }
 
 const char* iconStyleDesc(int m) {
     switch (m) {
-        case ICON_DISTINCT: return "THEMATIC ICONS: Lock, Bank, Container, Cash Bag, Car, Gun, Skull & Star icons.";
-        case ICON_COMPACT:  return "COMPACT DOTS: Clean small color-coded dots on map and minimap.";
-        case ICON_CUSTOM:   return "CUSTOM ZTD: Uses loose\\JourneyMod\\stream\\journeymod_icons.ztd (needs vicerpf).";
-        default:            return "";
+        case ICON_UNIQUE:
+            return g_app.customIconsLoaded
+                ? "JOURNEY CUSTOM: 11 exclusive bespoke Journey Mod icons active from journeymod_icons.ztd!"
+                : "JOURNEY UNIQUE: Unique non-dot shapes now; restart game once to activate bespoke journeymod_icons.ztd!";
+        case ICON_THEMATIC:
+            return "GTA VI THEMATIC: Glowing diamond, safe dial, treasure chest, gem, sports car, alien, cards & trophy.";
+        case ICON_DIAMONDS:
+            return "CLEAN DIAMONDS: Sharp colour-coded diamonds on map & minimap (zero mission dots).";
+        default:
+            return "";
     }
 }
 
@@ -187,8 +193,8 @@ void loadConfig() {
     c.maxBlips = GetPrivateProfileIntA("General", "max_blips", 50, p);
     if (c.maxBlips < 15) c.maxBlips = 15;
     if (c.maxBlips > 140) c.maxBlips = 140;
-    c.mapIconStyle = GetPrivateProfileIntA("General", "map_icon_style", ICON_DISTINCT, p);
-    if (c.mapIconStyle < 0 || c.mapIconStyle > ICON_CUSTOM) c.mapIconStyle = ICON_DISTINCT;
+    c.mapIconStyle = GetPrivateProfileIntA("General", "map_icon_style", ICON_UNIQUE, p);
+    if (c.mapIconStyle < 0 || c.mapIconStyle > ICON_DIAMONDS) c.mapIconStyle = ICON_UNIQUE;
     c.mapStatusFilter = GetPrivateProfileIntA("General", "map_status_filter", MSFILT_INCOMPLETE, p);
     if (c.mapStatusFilter < 0 || c.mapStatusFilter > MSFILT_ALL) c.mapStatusFilter = MSFILT_INCOMPLETE;
     c.showCompleted = (c.mapStatusFilter == MSFILT_ALL);

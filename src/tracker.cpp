@@ -21,46 +21,106 @@ static ULONGLONG g_lastSpriteSyncMs = 0;
 static ULONGLONG g_lastLiveScanMs = 0;
 static int g_activePoiBlips = 0;
 
-static uint32_t g_stockSprites[kCatCount] = {};
+static uint32_t g_blipsSprites[kCatCount] = {};
 static uint32_t g_customSprites[kCatCount] = {};
-static uint32_t g_bankSprite = 0;
-static bool g_spritesInit = false;
+static uint32_t g_blipsVault = 0;
+static uint32_t g_blipsActive = 0;
+static uint32_t g_blipsStep = 0;
+static uint32_t g_blipsPickup = 0;
+static uint32_t g_diamondSprite = 0;
+static uint32_t g_customActive = 0;
+static uint32_t g_customStep = 0;
+static uint32_t g_customPickup = 0;
+static int g_blipsDictState = 0;   // 0 unchecked, 1 loaded, -1 unavailable
 static int g_customDictState = 0;  // 0 unchecked, 1 loaded, -1 unavailable
 
 static void initSprites() {
-    if (!g_spritesInit) {
-        g_spritesInit = true;
-        for (int c = 0; c < kCatCount; ++c) {
-            g_stockSprites[c] = joaat32(kCategories[c].spriteName);
+    if (g_blipsDictState == 0) {
+        int st = pictureDictionaryLoad("blips");
+        if (st == 1) {
+            g_blipsDictState = 1;
+            int ok = 0;
+            for (int c = 0; c < kCatCount; ++c) {
+                g_blipsSprites[c] = mapSpriteAdd("blips", kCategories[c].spriteName);
+                if (g_blipsSprites[c] != 0) ++ok;
+            }
+            g_blipsVault = mapSpriteAdd("blips", "blip_ambient_vault");
+            g_blipsActive = mapSpriteAdd("blips", "blip_marker_star");
+            g_blipsStep = mapSpriteAdd("blips", "blip_marker_diamond");
+            g_blipsPickup = mapSpriteAdd("blips", "blip_cash_stash");
+            g_diamondSprite = g_blipsStep;
+            logMsg("Registered %d/%d unique non-dot sprites from blips.ztd via mapSpriteAdd", ok, kCatCount);
+            g_app.blipsRebuild = true;
+        } else if (st == -1) {
+            g_blipsDictState = -1;
+            logMsg("Warning: blips dictionary unavailable for mapSpriteAdd");
         }
-        g_bankSprite = joaat32("blip_location_bank");
     }
     if (g_customDictState == 0) {
         int st = pictureDictionaryLoad("journeymod_icons");
         if (st == 1) {
             g_customDictState = 1;
             g_app.customIconsLoaded = true;
+            int ok = 0;
             for (int c = 0; c < kCatCount; ++c) {
                 g_customSprites[c] = mapSpriteAdd("journeymod_icons", kCategories[c].customTex);
+                if (g_customSprites[c] != 0) ++ok;
             }
-            logMsg("Loaded custom icon dictionary 'journeymod_icons.ztd'");
+            g_customActive = mapSpriteAdd("journeymod_icons", "player_status_lungs");
+            g_customStep = mapSpriteAdd("journeymod_icons", "player_status_stamina");
+            g_customPickup = mapSpriteAdd("journeymod_icons", "player_status_cash_bag");
+            logMsg("Loaded %d/%d bespoke Journey Mod icons from journeymod_icons.ztd!", ok, kCatCount);
             g_app.blipsRebuild = true;
         } else if (st == -1) {
             g_customDictState = -1;
+            logMsg("journeymod_icons.ztd not streamed yet (needs vicerpf_mods.dll + game restart); using unique blips.ztd icons");
         }
     }
 }
 
-static uint32_t resolvePoiSprite(const Poi& poi) {
+uint32_t trackerResolvePoiSprite(const Poi& poi) {
     initSprites();
-    if (g_app.cfg.mapIconStyle == ICON_COMPACT) return 0;
-    if (g_app.customIconsLoaded && g_customSprites[poi.cat] != 0) {
+    if (g_app.cfg.mapIconStyle == ICON_DIAMONDS && g_diamondSprite != 0) {
+        return g_diamondSprite;
+    }
+    if (g_app.cfg.mapIconStyle == ICON_UNIQUE && g_app.customIconsLoaded && g_customSprites[poi.cat] != 0) {
         return g_customSprites[poi.cat];
     }
-    if (poi.cat == CAT_SAFES_VAULTS && (poi.subType == "Bank" || poi.name.find("Bank") != std::string::npos)) {
-        return g_bankSprite;
+    if (poi.cat == CAT_SAFES_VAULTS && g_blipsVault != 0 &&
+        (poi.subType == "Bank" || poi.name.find("Bank") != std::string::npos || poi.name.find("Vault") != std::string::npos)) {
+        return g_blipsVault;
     }
-    return g_stockSprites[poi.cat];
+    if (g_blipsSprites[poi.cat] != 0) return g_blipsSprites[poi.cat];
+    return joaat32("blip_location_bank");
+}
+
+uint32_t trackerResolveActiveSprite(bool isSafe) {
+    initSprites();
+    if (g_app.cfg.mapIconStyle == ICON_UNIQUE && g_app.customIconsLoaded) {
+        if (isSafe && g_customSprites[CAT_SAFES_VAULTS] != 0) return g_customSprites[CAT_SAFES_VAULTS];
+        if (g_customActive != 0) return g_customActive;
+    }
+    if (isSafe && g_blipsVault != 0) return g_blipsVault;
+    if (g_blipsActive != 0) return g_blipsActive;
+    return joaat32("blip_location_bank");
+}
+
+uint32_t trackerResolveStepSprite() {
+    initSprites();
+    if (g_app.cfg.mapIconStyle == ICON_UNIQUE && g_app.customIconsLoaded && g_customStep != 0) {
+        return g_customStep;
+    }
+    if (g_blipsStep != 0) return g_blipsStep;
+    return joaat32("blip_location_bank");
+}
+
+uint32_t trackerResolvePickupSprite() {
+    initSprites();
+    if (g_app.cfg.mapIconStyle == ICON_UNIQUE && g_app.customIconsLoaded && g_customPickup != 0) {
+        return g_customPickup;
+    }
+    if (g_blipsPickup != 0) return g_blipsPickup;
+    return joaat32("blip_location_bank");
 }
 
 static uint32_t ensurePoiLabel(Poi& poi) {
@@ -83,11 +143,10 @@ static void spawnPoiBlip(Poi& poi) {
     if (poi.blipId != 0) return;
     const CategoryMeta& meta = kCategories[poi.cat];
     Vector3 pos{poi.x, poi.y, 0.0f, 0.0f};
-    uint32_t style = (g_app.cfg.mapIconStyle == ICON_COMPACT) ? VH_MARKER_FRIENDLY : VH_MARKER_SAFEHOUSE;
-    int id = mapMarkerAdd(pos, style);
+    int id = mapMarkerAdd(pos, VH_MARKER_SAFEHOUSE);
     if (id == 0) return;
 
-    uint32_t sp = resolvePoiSprite(poi);
+    uint32_t sp = trackerResolvePoiSprite(poi);
     if (sp != 0) mapMarkerSprite(id, sp);
     if (meta.blipColour != 0) mapMarkerColour(id, meta.blipColour);
     uint32_t lbl = ensurePoiLabel(poi);
@@ -218,10 +277,10 @@ static void refreshPoiBlips() {
 }
 
 static void syncSprites() {
-    if (g_app.cfg.mapIconStyle == ICON_COMPACT) return;
+    initSprites();
     for (auto& poi : g_app.pois) {
         if (poi.blipId == 0) continue;
-        uint32_t sp = resolvePoiSprite(poi);
+        uint32_t sp = trackerResolvePoiSprite(poi);
         if (sp == 0) continue;
         VhMarkerInfo info{};
         if (mapMarkerInfo(poi.blipId, &info) && info.sprite != sp) {
@@ -242,6 +301,7 @@ static void refreshLiveEntityRadar() {
     int pCount = worldGetAll(VH_WORLD_PICKUPS, pickups, 128);
     if (pCount > 128) pCount = 128;
     int added = 0;
+    uint32_t pickSp = trackerResolvePickupSprite();
     for (int i = 0; i < pCount && added < 10; ++i) {
         if (!pickups[i].valid()) continue;
         Vector3 pos = ENTITY::GET_ENTITY_COORDS(pickups[i], TRUE);
@@ -249,7 +309,7 @@ static void refreshLiveEntityRadar() {
         if (dist2D(g_app.playerPos.x, g_app.playerPos.y, pos.x, pos.y) > 220.0f) continue;
         int id = mapMarkerAdd(pos, VH_MARKER_SAFEHOUSE);
         if (id != 0) {
-            mapMarkerSprite(id, joaat32("blip_cash"));
+            if (pickSp != 0) mapMarkerSprite(id, pickSp);
             mapMarkerColour(id, VH_MARKER_COLOUR_GREEN);
             g_liveMarks.push_back({pickups[i], id});
             ++added;

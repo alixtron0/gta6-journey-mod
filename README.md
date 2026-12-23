@@ -16,9 +16,18 @@
   <img src="assets/features-demo.svg" alt="Journey Mod Keypad Password Overlay and Active Mission HUD" width="100%"/>
 </p>
 
+<p align="center">
+  <img src="assets/custom-icons.svg" alt="Journey Mod 11 Bespoke Custom Map & Minimap Icons" width="100%"/>
+</p>
+
 ---
 
 ## Features
+
+- **11 Exclusive Custom Journey Mod Map & Minimap Icons — Zero Generic Dots (v1.3.0)**
+  - Eliminates generic mission dots (`blip_objective` / friendly dots) everywhere — across all 9 categories, active targets, and Guided Journey routes.
+  - Ships with **`assets/journeymod_icons.ztd`** containing **11 bespoke vector icons** crafted specifically for Journey Mod: **Compass Star** (Side Missions), **Pulsing Starburst** (Active Target), **Route Chevron Diamond** (Upcoming Guided Steps), **Vault Dial** (Safes & Vaults), **Treasure Chest** (Loot), **Faceted Gem** (Stashes), **Exotic Supercar** (Hidden Cars), **Tactical Crosshair** (Weapons), **UFO Saucer** (Hidden Events), **Star Collector Card** (Collectibles), and **Trophy Cup** (Activities).
+  - Works **out-of-the-box without even restarting** via `mapSpriteAdd("blips", ...)` verified non-dot shapes, and automatically upgrades to the full bespoke `journeymod_icons.ztd` icon pack when `vicerpf_mods.dll` is present.
 
 - **Drive-By Discovery Radar — "Never Miss Anything" (v1.2.0)**
   - Passing a hidden car, collectible card inside a house, safe, loot box, unique weapon, or side mission on any street automatically shows it on your minimap **and** pops up a sleek top-left **Nearby Discovery Card** with distance, direction, and exact building/room clue.
@@ -38,10 +47,6 @@
   - Default **`ENTRY MODE`** stays completely out of your way while exploring or driving — the gold keypad password overlay pops up automatically only when you stand right in front of a safe, vault, bunker, or keypad door and open the password/keypad entry mode (detected via scripted camera transition, scenario state, or interact press).
   - Switchable anytime in **Settings**: `ENTRY MODE` | `AT DOOR (<12m)` | `NEARBY (<65m)` | `OFF`.
   - Built-in **Safes & Codes** browser tab sorted live by distance, covering **417 safes/vaults** including **77+ fixed static safe, bunker, and keypad passwords**.
-- **Thematic Map & Minimap Icons (Plus Optional Custom `.ztd` Icon Pack)**
-  - Replaces generic `?` markers with distinct native GTA VI vector icons across both the pause map and minimap: padlock (`blip_lock`), bank (`blip_location_bank`), container (`blip_container`), cash bag (`blip_cash_bag`), car (`blip_car`), weapon (`blip_weapon_pistol`), skull (`blip_emoji_skull`), star (`blip_wanted_star`), and objective (`blip_objective`).
-  - Active targets pulse automatically (`blip_modifier_pulse_forever`).
-  - Supports **custom map icons** automatically if `vicerpf_mods.dll` streams `loose\JourneyMod\stream\journeymod_icons.ztd`.
 - **Full Mission & Destination Control**
   - **Activate** any side mission, safe, loot box, standout car, or hidden event from the menu.
   - **Hold / Pause & Resume** (`F9`) without losing your active destination.
@@ -58,18 +63,19 @@
 
 ## Tracked Categories (7,612 POIs)
 
-| Category | Count | Map Icon | Default Mode | What's Included |
+| Category | Count | Custom Journey Icon | Default Mode | What's Included |
 | :--- | ---: | :--- | :--- | :--- |
-| **Side Missions** | 63 | Objective (Pink) | `ALL` | Hidden side mission triggers with start instructions |
-| **Safes & Vaults** | 417 | Padlock / Bank (Gold) | `NEARBY` | Locked safes, banks, bunkers, keypads & passwords |
-| **Loot Spots** | 1,637 | Container (Yellow) | `NEARBY` | Yellow Loot Boxes, SCOOP Containers, Treasures, Watches |
-| **Hidden Stashes** | 571 | Cash Bag (Orange) | `NEARBY` | Hidden Packages, Towable ATMs, Smash 'n' Grabs |
-| **Hidden Cars** | 952 | Car (Light Blue) | `NEARBY` | Rare & standout vehicles parked across Leonida |
-| **Weapons & Gear** | 480 | Pistol (Red) | `NEARBY` | Unique weapons, weapon pickups & clothing pickups |
-| **Hidden Events** | 1,581 | Skull (Purple) | `CLOSEST` | Gang operations, Easter eggs, random events & WAiNK |
-| **Collectibles** | 1,289 | Star (Green) | `NEARBY` | Cocaine Flamingos, Cards, Doubloons, Meteorites, Mags |
-| **Activities** | 622 | Activity (White) | `OFF` | Stunt jumps, bridges, knife flights, races & hoops |
-| **Live Pickup Radar** | Live | Cash (Green) | `ON` | Dynamic `worldGetAll` scanner for spawned world pickups |
+| **Side Missions** | 63 | Compass Star (Pink) | `ALL` | Hidden side mission triggers with start instructions |
+| **Safes & Vaults** | 417 | Vault Dial (Gold) | `NEARBY` | Locked safes, banks, bunkers, keypads & passwords |
+| **Loot Spots** | 1,637 | Treasure Chest (Yellow) | `NEARBY` | Yellow Loot Boxes, SCOOP Containers, Treasures, Watches |
+| **Hidden Stashes** | 571 | Faceted Diamond (Orange) | `NEARBY` | Hidden Packages, Towable ATMs, Smash 'n' Grabs |
+| **Hidden Cars** | 952 | Exotic Supercar (Light Blue) | `NEARBY` | Rare & standout vehicles parked across Leonida |
+| **Weapons & Gear** | 480 | Tactical Crosshair (Red) | `NEARBY` | Unique weapons, weapon pickups & clothing pickups |
+| **Hidden Events** | 1,581 | UFO Saucer (Purple) | `CLOSEST` | Gang operations, Easter eggs, random events & WAiNK |
+| **Collectibles** | 1,289 | Star Collector Card (Green) | `NEARBY` | Cocaine Flamingos, Cards, Doubloons, Meteorites, Mags |
+| **Activities** | 622 | Victory Trophy (White) | `OFF` | Stunt jumps, bridges, knife flights, races & hoops |
+| **Guided Journey** | 15 | Starburst + Route Chevrons | On Demand | Active pulsing target (Gold) + upcoming steps (Purple) |
+| **Live Pickup Radar** | Live | Loot Chest (Green) | `ON` | Dynamic `worldGetAll` scanner for spawned world pickups |
 
 ---
 
@@ -95,13 +101,11 @@
 ## Installation
 
 1. Install [**ViceHook**](https://github.com/0x000NULL/vicehook/releases) (`0.29.2` or newer) for your GTA VI runner (VODKA, larp, VIctory, or darner).
-2. Download the latest `JourneyMod-v1.0.0.zip` from [**Releases**](https://github.com/alixtron0/gta6-journey-mod/releases/latest).
-3. Copy `JourneyMod.asi` and the `JourneyMod\` folder (`JourneyMod_data.tsv`) into your runner's `mods\` directory (e.g. `%LOCALAPPDATA%\VODKA\mods\`).
-4. Start GTA VI — or if the game is already open, press **`Insert`** to hot-reload live.
-5. Press **`F8`** to open Journey Mod.
-
-### Optional Custom Map Icon Pack (`.ztd`)
-If you use `vicerpf_mods.dll`, place a texture dictionary at `mods\loose\JourneyMod\stream\journeymod_icons.ztd` containing white-on-transparent textures named `jm_side`, `jm_safe`, `jm_loot`, `jm_stash`, `jm_car`, `jm_weapon`, `jm_event`, `jm_collect`, `jm_act`. Journey Mod loads them automatically on startup and tints each icon by category color.
+2. Download the latest `JourneyMod-v1.3.0.zip` from [**Releases**](https://github.com/alixtron0/gta6-journey-mod/releases/latest).
+3. Extract everything (`JourneyMod.asi`, `JourneyMod\`, and `loose\JourneyMod\stream\journeymod_icons.ztd`) directly into your runner's `mods\` directory (e.g. `%LOCALAPPDATA%\VODKA\mods\`).
+4. *(Recommended for the 11 bespoke custom icons)* Install [**`vicerpf_mods.dll`**](https://github.com/0x000NULL/vicerpf-modloader/releases) (`0.2.1+`) into the same `mods\` folder so GTA VI streams `loose\JourneyMod\stream\journeymod_icons.ztd`. Without it, Journey Mod still automatically renders unique non-dot icons on both map and minimap!
+5. Start GTA VI — or if the game is already open, press **`Insert`** to hot-reload live.
+6. Press **`F8`** to open Journey Mod.
 
 ---
 

@@ -1,6 +1,7 @@
 #include "types_data.h"
 #include "mission_ctrl.h"
 #include "data_loader.h"
+#include "tracker.h"
 
 #include <cstdio>
 
@@ -16,13 +17,12 @@ static void removeMissionBlip() {
 static void createMissionBlip(const Poi& poi, bool paused) {
     removeMissionBlip();
     Vector3 pos{poi.x, poi.y, 0.0f, 0.0f};
-    uint32_t style = paused ? VH_MARKER_FRIENDLY : VH_MARKER_SAFEHOUSE;
-    int id = mapMarkerAdd(pos, style);
+    int id = mapMarkerAdd(pos, VH_MARKER_SAFEHOUSE);
     if (id == 0) id = mapMarkerAdd(pos, VH_MARKER_WAYPOINT);
     if (id != 0) {
+        uint32_t sp = trackerResolveActiveSprite(!poi.code.empty());
+        if (sp != 0) mapMarkerSprite(id, sp);
         if (!paused) {
-            uint32_t sp = poi.code.empty() ? joaat32("blip_objective") : joaat32("blip_lock");
-            mapMarkerSprite(id, sp);
             MAP::BLIP_ADD_MODIFIER(id, joaat32("blip_modifier_pulse_forever"));
         }
         mapMarkerColour(id, paused ? VH_MARKER_COLOUR_GREY : VH_MARKER_COLOUR_GOLD);

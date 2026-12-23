@@ -4,6 +4,7 @@
 #include "storylist.h"
 #include "mission_ctrl.h"
 #include "data_loader.h"
+#include "tracker.h"
 
 #include <algorithm>
 #include <cmath>
@@ -63,14 +64,16 @@ static void refreshGuidedBlips() {
         auto& s = g_guided.steps[i];
         Vector3 pos{s.x, s.y, 0.0f, 0.0f};
         bool cur = (i == g_guided.stepIndex);
-        uint32_t style = cur ? VH_MARKER_SAFEHOUSE : VH_MARKER_FRIENDLY;
-        int id = mapMarkerAdd(pos, style);
+        int id = mapMarkerAdd(pos, VH_MARKER_SAFEHOUSE);
         if (id != 0) {
             if (cur) {
-                mapMarkerSprite(id, s.code.empty() ? joaat32("blip_objective") : joaat32("blip_lock"));
+                uint32_t sp = trackerResolveActiveSprite(!s.code.empty());
+                if (sp != 0) mapMarkerSprite(id, sp);
                 if (!g_guided.paused) MAP::BLIP_ADD_MODIFIER(id, joaat32("blip_modifier_pulse_forever"));
                 mapMarkerColour(id, g_guided.paused ? VH_MARKER_COLOUR_GREY : VH_MARKER_COLOUR_GOLD);
             } else {
+                uint32_t sp = trackerResolveStepSprite();
+                if (sp != 0) mapMarkerSprite(id, sp);
                 mapMarkerColour(id, VH_MARKER_COLOUR_PURPLE);
             }
             char key[32], lbl[180];

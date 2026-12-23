@@ -38,9 +38,9 @@ enum SafePopupMode : int {
 };
 
 enum MapIconStyle : int {
-    ICON_DISTINCT = 0,  // Thematic GTA VI icons (lock, cash bag, container, car, skull, star)
-    ICON_COMPACT  = 1,  // Minimal colour-coded dots
-    ICON_CUSTOM   = 2   // Custom .ztd pack (journeymod_icons) with fallback to Distinct
+    ICON_UNIQUE   = 0,  // Custom Journey Mod icons (journeymod_icons.ztd, or unique blips.ztd shapes)
+    ICON_THEMATIC = 1,  // Verified GTA VI thematic shapes (chest, vault, gem, sports car, alien, card, trophy)
+    ICON_DIAMONDS = 2   // Clean minimal colour-coded diamonds (never generic mission dots)
 };
 
 enum BeaconMode : int {
@@ -107,7 +107,7 @@ struct Config {
     };
     float scanRadius = 450.0f;
     int maxBlips = 50;
-    int mapIconStyle = ICON_DISTINCT;
+    int mapIconStyle = ICON_UNIQUE;
     int mapStatusFilter = 0;  // MapStatusFilter: 0=Available Only, 1=Ready Near, 2=Needs Prep, 3=All
     bool showCompleted = false;
     bool liveEntityRadar = true;

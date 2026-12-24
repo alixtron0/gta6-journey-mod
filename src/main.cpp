@@ -11,6 +11,7 @@
 #include "mission_ctrl.h"
 #include "ui_hud.h"
 #include "ui_menu.h"
+#include "live_code.h"
 
 #ifndef XINPUT_GAMEPAD_LEFT_SHOULDER
 #define XINPUT_GAMEPAD_LEFT_SHOULDER 0x0100
@@ -94,13 +95,15 @@ static void onKeyEvent(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL wasDown, BOOL isU
     if (altDown && key == 'L' && g_guided.active) { g_reqNextStep = true; return; }
     if (altDown && key == 'N' && g_discovery.active) { g_reqMarkDiscovery = true; return; }
 
+    if (key == VK_ESCAPE || key == VK_BACK || key == VK_GAMEPAD_B) {
+        liveCodeDismiss();
+        g_app.passwordLatchUntilMs = 0;
+        g_app.passwordLatchedIdx = -1;
+    }
     if (g_app.playerOnFoot && g_app.nearestSafeIdx >= 0 && g_app.nearestSafeDist <= 14.0f) {
         if (key == 'E' || key == 'F' || key == VK_RETURN || key == VK_GAMEPAD_A || key == VK_GAMEPAD_X || key == VK_GAMEPAD_Y) {
             g_app.passwordLatchedIdx = g_app.nearestSafeIdx;
             g_app.passwordLatchUntilMs = GetTickCount64() + 30000ull;
-        } else if (key == VK_ESCAPE || key == VK_BACK || key == VK_GAMEPAD_B) {
-            g_app.passwordLatchUntilMs = 0;
-            g_app.passwordLatchedIdx = -1;
         }
     }
 }
@@ -143,6 +146,7 @@ static void pollPadCombo() {
 static void scriptMain() {
     logMsg("scriptMain started (game build %u, ViceHook 0x%06X)", getGameVersion(), getHookVersion());
     refreshInputClaims();
+    liveCodeInit();
     loadPoiDatabase();
     loadProgress();
 

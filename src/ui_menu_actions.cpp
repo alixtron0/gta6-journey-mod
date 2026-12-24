@@ -246,7 +246,7 @@ static void adjustRow(int delta, bool enterPressed) {
         else if (g_menu.sel == 2) c.showHud = !c.showHud;
         else if (g_menu.sel == 3) c.showToasts = !c.showToasts;
         else if (g_menu.sel == 4) c.discoveryMode = (c.discoveryMode + delta + 3) % 3;
-        else if (g_menu.sel == 5) c.beaconMode = (c.beaconMode + delta + 3) % 3;
+        else if (g_menu.sel == 5) c.beaconMode = (c.beaconMode + delta + 4) % 4;
         else if (g_menu.sel == 6) {
             c.autoDriveSpeed += delta * 4.0f;
             if (c.autoDriveSpeed < 12.0f) c.autoDriveSpeed = 48.0f;

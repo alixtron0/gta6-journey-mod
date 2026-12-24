@@ -4,6 +4,7 @@
 #include "discovery.h"
 #include "journey_guide.h"
 #include "tracker.h"
+#include "esp.h"
 
 #include <cstdio>
 
@@ -104,7 +105,7 @@ static void getRowHelp(char* l1, size_t c1, char* l2, size_t c2) {
         else if (r == 2) { std::snprintf(l1, c1, "Minimal top-right pill when tracking a Journey or target."); std::snprintf(l2, c2, c.showHud ? "ON: Shows compact target name & distance." : "OFF: Hidden."); }
         else if (r == 3) { std::snprintf(l1, c1, "Brief 2-second inline status pills at bottom-right."); std::snprintf(l2, c2, c.showToasts ? "ON: Subtle non-blocking feedback." : "OFF: Completely silent."); }
         else if (r == 4) { std::snprintf(l1, c1, "Optional bottom pill when passing hidden cars/cards/safes."); std::snprintf(l2, c2, "%s", discoveryModeDesc(c.discoveryMode)); }
-        else if (r == 5) { std::snprintf(l1, c1, "Optional floating 3D distance tags over the world."); std::snprintf(l2, c2, "%s", beaconModeDesc(c.beaconMode)); }
+        else if (r == 5) { std::snprintf(l1, c1, "3D World ESP: wireframe boxes on nearby cars/loot/safes & pillars."); std::snprintf(l2, c2, "%s", espModeDesc(c.beaconMode)); }
         else if (r == 6) { std::snprintf(l1, c1, "Auto-Drive cruise speed (WASD always cancels immediately)."); std::snprintf(l2, c2, "Current: %.0f m/s (~%.0f km/h).", c.autoDriveSpeed, c.autoDriveSpeed * 3.6f); }
         else if (r == 7) { std::snprintf(l1, c1, "Auto-mark tracked POI completed when arriving (<16m)."); std::snprintf(l2, c2, c.autoCompleteOnArrive ? "ON: Auto-completes on arrival." : "OFF: Manual completion."); }
         else if (r == 8) { std::snprintf(l1, c1, "Immediately unfreezes player/vehicle & clears stuck AI tasks."); std::snprintf(l2, c2, "Also works anytime via Alt+U."); }
@@ -228,7 +229,7 @@ void menuDraw() {
             else if (row == 2) { std::snprintf(lb, sizeof(lb), "Active Target HUD Pill"); std::snprintf(rb, sizeof(rb), c.showHud ? "ON" : "OFF"); }
             else if (row == 3) { std::snprintf(lb, sizeof(lb), "Inline Status Toasts"); std::snprintf(rb, sizeof(rb), c.showToasts ? "ON" : "OFF"); }
             else if (row == 4) { std::snprintf(lb, sizeof(lb), "Optional Discovery Pill"); std::snprintf(rb, sizeof(rb), "< %s >", discoveryModeName(c.discoveryMode)); }
-            else if (row == 5) { std::snprintf(lb, sizeof(lb), "3D World Beacons"); std::snprintf(rb, sizeof(rb), "< %s >", beaconModeName(c.beaconMode)); }
+            else if (row == 5) { std::snprintf(lb, sizeof(lb), "3D World ESP"); std::snprintf(rb, sizeof(rb), "< %s >", espModeName(c.beaconMode)); rcol = 0x5DD5F0FFu; }
             else if (row == 6) { std::snprintf(lb, sizeof(lb), "Auto-Drive Speed"); std::snprintf(rb, sizeof(rb), "< %.0f m/s >", c.autoDriveSpeed); }
             else if (row == 7) { std::snprintf(lb, sizeof(lb), "Auto-Complete on Arrival"); std::snprintf(rb, sizeof(rb), c.autoCompleteOnArrive ? "ON" : "OFF"); }
             else if (row == 8) { std::snprintf(lb, sizeof(lb), "Unstick Player (Alt+U)"); std::snprintf(rb, sizeof(rb), "RUN"); rcol = 0x4ADE80FFu; }

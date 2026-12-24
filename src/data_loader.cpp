@@ -224,8 +224,8 @@ void loadConfig() {
     c.showHud = GetPrivateProfileIntA("HUD", "show_hud", 1, p) != 0;
     c.showToasts = GetPrivateProfileIntA("HUD", "show_toasts", 1, p) != 0;
     c.listShowDone = GetPrivateProfileIntA("Menu", "list_show_done", 1, p) != 0;
-    c.beaconMode = GetPrivateProfileIntA("HUD", "beacon_mode", BEACON_OFF, p);
-    if (c.beaconMode < 0 || c.beaconMode > BEACON_ALL_NEARBY) c.beaconMode = BEACON_OFF;
+    c.beaconMode = GetPrivateProfileIntA("HUD", "beacon_mode", 0, p);
+    if (c.beaconMode < 0 || c.beaconMode > 3) c.beaconMode = 0;
     c.safePopupMode = GetPrivateProfileIntA("HUD", "safe_popup_mode", SAFE_POPUP_ENTRY, p);
     if (c.safePopupMode < 0 || c.safePopupMode > SAFE_POPUP_OFF) c.safePopupMode = SAFE_POPUP_ENTRY;
     c.discoveryMode = GetPrivateProfileIntA("HUD", "discovery_mode", 2, p);

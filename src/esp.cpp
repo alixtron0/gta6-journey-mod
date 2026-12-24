@@ -165,14 +165,14 @@ static void drawClean3DPin(float wx, float wy, float wz, const char* title, floa
     drawLabelTag(okT ? top[0] : bot[0], okT ? top[1] : bot[1], title, dist, wz - g_app.playerPos.z, col, isActive, clue);
 }
 
-static float resolveGroundZ(int poiIdx, float wx, float wy) {
-    auto it = g_groundZCache.find(poiIdx);
-    if (it != g_groundZCache.end()) return it->second;
+static float resolveGroundZ(float wx, float wy, float dist2d) {
+    // Probe just above player head (+1.6m) when close so indoors it hits the room floor, NEVER the roof above!
+    const float probeOffset = (dist2d <= 35.0f) ? 1.6f : 15.0f;
     alignas(16) float oz[4] = {}, on[4] = {};
-    if (MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD(Vector3{wx, wy, g_app.playerPos.z + 20.0f, 0.0f},
+    if (MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD(Vector3{wx, wy, g_app.playerPos.z + probeOffset, 0.0f},
             reinterpret_cast<Any>(oz), reinterpret_cast<Any>(on)) &&
         oz[0] > -40.0f && oz[0] < 1200.0f) {
-        g_groundZCache[poiIdx] = oz[0];
+        if (dist2d <= 25.0f && std::fabs(oz[0] - g_app.playerPos.z) > 4.0f) return g_app.playerPos.z;
         return oz[0];
     }
     return g_app.playerPos.z;
@@ -275,7 +275,7 @@ void espDrawAll() {
         const auto& st = g_guided.steps[g_guided.stepIndex];
         float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, st.x, st.y);
         if (d <= 450.0f) {
-            float gz = resolveGroundZ(-1000 - g_guided.stepIndex, st.x, st.y);
+            float gz = resolveGroundZ(st.x, st.y, d);
             drawClean3DPin(st.x, st.y, gz, st.title.c_str(), d, 0xFFD95AFFu, true);
         }
     }
@@ -288,8 +288,9 @@ void espDrawAll() {
         if (d <= 450.0f) {
             Entity ent = findMatchingEntity(poi);
             if (!ent.valid() || !drawEntity3DBox(ent, poi.name.c_str(), d, 0xFFD95AFFu, true, poi.cat == CAT_HIDDEN_CARS)) {
-                float gz = resolveGroundZ(g_app.mission.poiIndex, poi.x, poi.y);
-                drawClean3DPin(poi.x, poi.y, gz, poi.name.c_str(), d, 0xFFD95AFFu, true);
+                float gz = resolveGroundZ(poi.x, poi.y, d);
+                drawClean3DPin(poi.x, poi.y, gz, poi.name.c_str(), d, 0xFFD95AFFu, true,
+                               poi.desc.empty() ? nullptr : poi.desc.c_str());
             }
         }
     }
@@ -392,7 +393,7 @@ void espDrawAll() {
     std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.dist < b.dist; });
     for (int k = 0; k < static_cast<int>(cands.size()) && k < pinMax; ++k) {
         const Poi& poi = g_app.pois[cands[k].idx];
-        float gz = resolveGroundZ(cands[k].idx, poi.x, poi.y);
+        float gz = resolveGroundZ(poi.x, poi.y, cands[k].dist);
         drawClean3DPin(poi.x, poi.y, gz, poi.name.c_str(), cands[k].dist, kCategories[poi.cat].uiColor, false,
                        poi.desc.empty() ? nullptr : poi.desc.c_str());
     }

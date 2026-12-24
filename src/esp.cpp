@@ -2,10 +2,13 @@
 #include "esp.h"
 #include "journey_guide.h"
 #include "story_sync.h"
+#include "veh_models.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <unordered_map>
 #include <vector>
 
@@ -73,17 +76,24 @@ static void drawLabelTag(float sx, float sy, const char* title, float dist, floa
     drawText(buf, sx, sy - bh + 0.0005f, 0.013f, isActive ? 0xFFD95AFFu : 0xF8FAFCFFu, 1);
 }
 
-static bool drawEntity3DBox(Entity ent, const char* title, float dist, uint32_t col, bool isActive) {
+static bool drawEntity3DBox(Entity ent, const char* title, float dist, uint32_t col, bool isActive, bool isVehicle) {
     if (!ent.valid()) return false;
     if (ENTITY::IS_ENTITY_ATTACHED(ent)) return false;
 
     Hash model = ENTITY::GET_ENTITY_MODEL(ent);
+    const VehModelInfo* vinfo = isVehicle ? lookupVehModel(static_cast<uint32_t>(model)) : nullptr;
     alignas(16) Vector3 mn{}, mx{};
     MISC::GET_MODEL_DIMENSIONS(model, reinterpret_cast<Any>(&mn), reinterpret_cast<Any>(&mx));
     const float sxLen = mx.x - mn.x, syLen = mx.y - mn.y, szLen = mx.z - mn.z;
-    if (sxLen < 0.08f || sxLen > 9.0f || syLen < 0.08f || syLen > 12.0f || szLen < 0.05f || szLen > 6.0f) {
-        mn = Vector3{-0.35f, -0.35f, -0.05f, 0.0f};
-        mx = Vector3{0.35f, 0.35f, 0.65f, 0.0f};
+    if (sxLen < 0.25f || sxLen > 9.0f || syLen < 0.25f || syLen > 12.0f || szLen < 0.15f || szLen > 6.0f) {
+        if (isVehicle) {
+            const bool bike = vinfo && vinfo->isBike;
+            mn = bike ? Vector3{-0.42f, -1.05f, -0.25f, 0.0f} : Vector3{-0.95f, -2.15f, -0.35f, 0.0f};
+            mx = bike ? Vector3{0.42f, 1.05f, 0.95f, 0.0f} : Vector3{0.95f, 2.15f, 1.25f, 0.0f};
+        } else {
+            mn = Vector3{-0.30f, -0.30f, -0.05f, 0.0f};
+            mx = Vector3{0.30f, 0.30f, 0.55f, 0.0f};
+        }
     }
 
     const Vector3 localCorners[8] = {
@@ -186,6 +196,19 @@ static void refreshEntityCache() {
     }
 }
 
+static bool modelNameMatchesPoi(const char* modelName, const std::string& poiName) {
+    if (!modelName || !modelName[0]) return false;
+    std::string loPoi;
+    loPoi.reserve(poiName.size());
+    for (char c : poiName) loPoi.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+    // Strip trailing digits/variant letters (e.g. "zombieb" -> "zombie", "dubsta2" -> "dubsta")
+    std::string base = modelName;
+    while (base.size() > 4 && std::isdigit(static_cast<unsigned char>(base.back()))) base.pop_back();
+    if (loPoi.find(base) != std::string::npos) return true;
+    if (base.size() >= 5 && loPoi.find(base.substr(0, base.size() - 1)) != std::string::npos) return true;
+    return false;
+}
+
 static Entity findMatchingEntity(const Poi& poi) {
     const int wantKind = (poi.cat == CAT_HIDDEN_CARS) ? 0 : 1;
     float bestD = (wantKind == 0) ? 9.0f : 6.0f;
@@ -193,7 +216,14 @@ static Entity findMatchingEntity(const Poi& poi) {
     for (const auto& ce : g_ents) {
         if (ce.kind != wantKind) continue;
         float d = dist2D(poi.x, poi.y, ce.x, ce.y);
-        if (d < bestD) { bestD = d; best = ce.ent; }
+        if (d >= bestD) continue;
+        if (wantKind == 0) {
+            // Verify live vehicle model actually matches the POI name — never label a random traffic van as a bike!
+            const VehModelInfo* vi = lookupVehModel(static_cast<uint32_t>(ENTITY::GET_ENTITY_MODEL(ce.ent)));
+            if (!vi || !modelNameMatchesPoi(vi->name, poi.name)) continue;
+        }
+        bestD = d;
+        best = ce.ent;
     }
     return best;
 }
@@ -220,7 +250,7 @@ void espDrawAll() {
         float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, poi.x, poi.y);
         if (d <= 450.0f) {
             Entity ent = findMatchingEntity(poi);
-            if (!ent.valid() || !drawEntity3DBox(ent, poi.name.c_str(), d, 0xFFD95AFFu, true)) {
+            if (!ent.valid() || !drawEntity3DBox(ent, poi.name.c_str(), d, 0xFFD95AFFu, true, poi.cat == CAT_HIDDEN_CARS)) {
                 float gz = resolveGroundZ(g_app.mission.poiIndex, poi.x, poi.y);
                 drawClean3DPin(poi.x, poi.y, gz, poi.name.c_str(), d, 0xFFD95AFFu, true);
             }
@@ -229,15 +259,33 @@ void espDrawAll() {
 
     if (mode == ESP_ACTIVE_ONLY || !g_app.cfg.masterEnabled) return;
 
-    // 3. Real 3D wireframe boxes on actual spawned hidden cars & live world pickups (ZERO fake scenery boxes!)
+    // 3. Real 3D wireframe boxes ONLY on live verified vehicles & live world pickups (ZERO fake traffic matches!)
     int boxed = 0;
-    for (int i = 0; i < static_cast<int>(g_app.pois.size()) && boxed < 6; ++i) {
-        const Poi& poi = g_app.pois[i];
-        if (poi.cat != CAT_HIDDEN_CARS || g_app.cfg.catMode[poi.cat] == MODE_OFF) continue;
-        float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, poi.x, poi.y);
-        if (d > 75.0f) continue;
-        Entity veh = findMatchingEntity(poi);
-        if (veh.valid() && drawEntity3DBox(veh, poi.name.c_str(), d, kCategories[poi.cat].uiColor, false)) ++boxed;
+    for (const auto& ce : g_ents) {
+        if (ce.kind != 0 || boxed >= 6) continue;
+        float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, ce.x, ce.y);
+        if (d > 65.0f) continue;
+        Hash mh = ENTITY::GET_ENTITY_MODEL(ce.ent);
+        const VehModelInfo* vi = lookupVehModel(static_cast<uint32_t>(mh));
+        bool isMissionVeh = ENTITY::IS_ENTITY_A_MISSION_ENTITY(ce.ent) != 0;
+
+        // Check if this exact live vehicle model matches a nearby Hidden Car POI
+        const char* label = nullptr;
+        if (vi && g_app.cfg.catMode[CAT_HIDDEN_CARS] != MODE_OFF) {
+            for (const auto& poi : g_app.pois) {
+                if (poi.cat != CAT_HIDDEN_CARS) continue;
+                if (dist2D(poi.x, poi.y, ce.x, ce.y) <= 12.0f && modelNameMatchesPoi(vi->name, poi.name)) {
+                    label = poi.name.c_str();
+                    break;
+                }
+            }
+        }
+        char liveLbl[64];
+        if (!label && isMissionVeh && vi) {
+            std::snprintf(liveLbl, sizeof(liveLbl), "Special: %s", vi->name);
+            label = liveLbl;
+        }
+        if (label && drawEntity3DBox(ce.ent, label, d, 0x5DD5F0FFu, false, true)) ++boxed;
     }
 
     if (g_app.cfg.liveEntityRadar) {
@@ -245,7 +293,7 @@ void espDrawAll() {
         for (const auto& ce : g_ents) {
             if (ce.kind != 1 || pDrawn >= 6) continue;
             float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, ce.x, ce.y);
-            if (d <= 55.0f && drawEntity3DBox(ce.ent, "Pickup / Loot", d, 0x4ADE80FFu, false)) ++pDrawn;
+            if (d <= 55.0f && drawEntity3DBox(ce.ent, "Pickup / Loot", d, 0x4ADE80FFu, false, false)) ++pDrawn;
         }
     }
 

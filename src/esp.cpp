@@ -3,6 +3,7 @@
 #include "journey_guide.h"
 #include "story_sync.h"
 #include "veh_models.h"
+#include "loot_props.h"
 
 #include <algorithm>
 #include <cctype>
@@ -17,7 +18,10 @@ namespace jm {
 struct CachedEnt {
     Entity ent;
     float x = 0.0f, y = 0.0f, z = 0.0f;
-    int kind = 0;  // 0 parked vehicle, 1 world pickup
+    int kind = 0;  // 0 vehicle, 1 pickup, 2 verified loot/mission object
+    uint32_t modelHash = 0;
+    bool isMission = false;
+    const LootPropInfo* propInfo = nullptr;
 };
 
 static std::vector<CachedEnt> g_ents;
@@ -180,7 +184,8 @@ static void refreshEntityCache() {
         Vector3 c = ENTITY::GET_ENTITY_COORDS(buf[i], TRUE);
         if (c.x == 0.0f && c.y == 0.0f) continue;
         if (dist2D(g_app.playerPos.x, g_app.playerPos.y, c.x, c.y) <= 85.0f) {
-            g_ents.push_back({buf[i], c.x, c.y, c.z, 0});
+            g_ents.push_back({buf[i], c.x, c.y, c.z, 0, static_cast<uint32_t>(ENTITY::GET_ENTITY_MODEL(buf[i])),
+                              ENTITY::IS_ENTITY_A_MISSION_ENTITY(buf[i]) != 0, nullptr});
         }
     }
 
@@ -191,8 +196,27 @@ static void refreshEntityCache() {
         Vector3 c = ENTITY::GET_ENTITY_COORDS(buf[i], TRUE);
         if (c.x == 0.0f && c.y == 0.0f) continue;
         if (dist2D(g_app.playerPos.x, g_app.playerPos.y, c.x, c.y) <= 65.0f) {
-            g_ents.push_back({buf[i], c.x, c.y, c.z, 1});
+            g_ents.push_back({buf[i], c.x, c.y, c.z, 1, 0, true, nullptr});
         }
+    }
+
+    // Scan ONLY verified loot/safe/keypad props OR script-spawned mission objects (never static scenery!)
+    int nO = worldGetAll(VH_WORLD_OBJECTS, buf, 192);
+    if (nO > 192) nO = 192;
+    for (int i = 0; i < nO; ++i) {
+        if (!buf[i].valid() || ENTITY::IS_ENTITY_ATTACHED(buf[i])) continue;
+        Vector3 c = ENTITY::GET_ENTITY_COORDS(buf[i], TRUE);
+        if (c.x == 0.0f && c.y == 0.0f) continue;
+        if (dist2D(g_app.playerPos.x, g_app.playerPos.y, c.x, c.y) > 55.0f) continue;
+        const uint32_t mh = static_cast<uint32_t>(ENTITY::GET_ENTITY_MODEL(buf[i]));
+        const LootPropInfo* lp = lookupLootProp(mh);
+        const bool isMis = ENTITY::IS_ENTITY_A_MISSION_ENTITY(buf[i]) != 0;
+        if (!lp && !isMis) continue;
+        // Skip huge building/wall/bridge mission objects
+        alignas(16) Vector3 mn{}, mx{};
+        MISC::GET_MODEL_DIMENSIONS(mh, reinterpret_cast<Any>(&mn), reinterpret_cast<Any>(&mx));
+        if ((mx.x - mn.x) > 3.2f || (mx.y - mn.y) > 3.2f || (mx.z - mn.z) > 3.2f) continue;
+        g_ents.push_back({buf[i], c.x, c.y, c.z, 2, mh, isMis, lp});
     }
 }
 
@@ -291,10 +315,40 @@ void espDrawAll() {
     if (g_app.cfg.liveEntityRadar) {
         int pDrawn = 0;
         for (const auto& ce : g_ents) {
-            if (ce.kind != 1 || pDrawn >= 6) continue;
-            float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, ce.x, ce.y);
-            if (d <= 55.0f && drawEntity3DBox(ce.ent, "Pickup / Loot", d, 0x4ADE80FFu, false, false)) ++pDrawn;
+            if (ce.kind == 1 && pDrawn < 6) {
+                float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, ce.x, ce.y);
+                if (d <= 55.0f && drawEntity3DBox(ce.ent, "Pickup / Loot", d, 0x4ADE80FFu, false, false)) ++pDrawn;
+            }
         }
+    }
+
+    // 4. Real 3D wireframe boxes on actual spawned Loot Boxes, Safes, Keypads, Collectibles & Script Loot Objects!
+    int objBoxed = 0;
+    for (const auto& ce : g_ents) {
+        if (ce.kind != 2 || objBoxed >= 10) continue;
+        float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, ce.x, ce.y);
+        if (d > 50.0f) continue;
+
+        const char* label = nullptr;
+        uint32_t col = 0xFFE066FFu;
+        if (ce.propInfo) {
+            label = ce.propInfo->label;
+            if (ce.propInfo->kind == 2) col = 0xFFD147FFu;       // Safe / Vault
+            else if (ce.propInfo->kind == 3) col = 0x4ADE80FFu;  // Keypad
+            else if (ce.propInfo->kind == 4) col = 0x5CD678FFu;  // Collectible
+            else if (ce.propInfo->kind == 5) col = 0xFF9E44FFu;  // Cash / Stash
+        }
+        // If it's a script-spawned mission object near a Loot/Safe/Stash/Collectible/Weapon POI, use the POI's exact name!
+        for (const auto& poi : g_app.pois) {
+            if (poi.cat != CAT_LOOT_SPOTS && poi.cat != CAT_SAFES_VAULTS &&
+                poi.cat != CAT_HIDDEN_STASH && poi.cat != CAT_COLLECTIBLES && poi.cat != CAT_WEAPONS_GEAR) continue;
+            if (dist2D(poi.x, poi.y, ce.x, ce.y) <= 10.0f) {
+                label = poi.name.c_str();
+                col = kCategories[poi.cat].uiColor;
+                break;
+            }
+        }
+        if (label && drawEntity3DBox(ce.ent, label, d, col, false, false)) ++objBoxed;
     }
 
     // 4. Optional ESP_WIDE mode: compact 3D diamond pinpoints for nearby database POIs (<85m)

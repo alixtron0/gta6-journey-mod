@@ -65,19 +65,31 @@ static void drawEdge(const float a[2], const float b[2], bool okA, bool okB, flo
     drawLine(a[0], a[1], b[0], b[1], width, col);
 }
 
-static void drawLabelTag(float sx, float sy, const char* title, float dist, float dz, uint32_t col, bool isActive) {
+static void drawLabelTag(float sx, float sy, const char* title, float dist, float dz, uint32_t col, bool isActive, const char* clue = nullptr) {
     if (sx < 0.02f || sx > 0.98f || sy < 0.02f || sy > 0.94f) return;
     char buf[96];
     if (dz >= 2.5f) std::snprintf(buf, sizeof(buf), "%.26s  %.0fm  ^ +%.0fm", title, dist, dz);
     else if (dz <= -2.5f) std::snprintf(buf, sizeof(buf), "%.26s  %.0fm  v %.0fm", title, dist, dz);
     else std::snprintf(buf, sizeof(buf), "%.28s  %.0fm", title, dist);
 
+    const bool hasClue = (clue && clue[0] && dist <= 28.0f);
+    char clueBuf[72];
+    if (hasClue) std::snprintf(clueBuf, sizeof(clueBuf), "%.44s", clue);
+
     float tw = getTextWidth(buf, 0.013f);
-    if (tw < 0.05f) tw = 0.05f;
-    const float bw = tw + 0.014f, bh = 0.021f;
-    drawRect(sx - bw * 0.5f, sy - bh - 0.004f, bw, bh, isActive ? 0x101626E8u : 0x090D18C8u);
+    if (hasClue) {
+        float cw = getTextWidth(clueBuf, 0.0112f);
+        if (cw > tw) tw = cw;
+    }
+    if (tw < 0.055f) tw = 0.055f;
+    const float bw = tw + 0.014f;
+    const float bh = hasClue ? 0.036f : 0.021f;
+    drawRect(sx - bw * 0.5f, sy - bh - 0.004f, bw, bh, isActive ? 0x101626E8u : 0x090D18D4u);
     drawRect(sx - bw * 0.5f, sy - bh - 0.004f, 0.003f, bh, col);
     drawText(buf, sx, sy - bh + 0.0005f, 0.013f, isActive ? 0xFFD95AFFu : 0xF8FAFCFFu, 1);
+    if (hasClue) {
+        drawText(clueBuf, sx, sy - bh + 0.0175f, 0.0112f, 0x94A3B8FFu, 1);
+    }
 }
 
 static bool drawEntity3DBox(Entity ent, const char* title, float dist, uint32_t col, bool isActive, bool isVehicle) {
@@ -134,9 +146,9 @@ static bool drawEntity3DBox(Entity ent, const char* title, float dist, uint32_t 
 }
 
 // Clean compact floating 3D diamond pinpoint (no giant cage blocking the view)
-static void drawClean3DPin(float wx, float wy, float wz, const char* title, float dist, uint32_t col, bool isActive) {
+static void drawClean3DPin(float wx, float wy, float wz, const char* title, float dist, uint32_t col, bool isActive, const char* clue = nullptr) {
     const float r = isActive ? 0.35f : 0.22f;
-    const float zMid = wz + (isActive ? 1.5f : 1.1f);
+    const float zMid = wz + (isActive ? 1.5f : 1.05f);
     float top[2] = {}, bot[2] = {}, l[2] = {}, ri[2] = {};
     bool okT = worldToScreen(wx, wy, zMid + r * 1.4f, &top[0], &top[1]);
     bool okB = worldToScreen(wx, wy, zMid - r * 1.4f, &bot[0], &bot[1]);
@@ -144,13 +156,13 @@ static void drawClean3DPin(float wx, float wy, float wz, const char* title, floa
     bool okR = worldToScreen(wx + r, wy, zMid, &ri[0], &ri[1]);
     if (!okT && !okB) return;
 
-    const float lw = isActive ? 0.0020f : 0.0014f;
-    const uint32_t c = (col & 0xFFFFFF00u) | (isActive ? 0xF0u : 0xC8u);
+    const float lw = isActive ? 0.0020f : 0.0015f;
+    const uint32_t c = (col & 0xFFFFFF00u) | (isActive ? 0xF0u : 0xD4u);
     drawEdge(top, l, okT, okL, lw, c);
     drawEdge(top, ri, okT, okR, lw, c);
     drawEdge(bot, l, okB, okL, lw, c);
     drawEdge(bot, ri, okB, okR, lw, c);
-    drawLabelTag(okT ? top[0] : bot[0], okT ? top[1] : bot[1], title, dist, wz - g_app.playerPos.z, col, isActive);
+    drawLabelTag(okT ? top[0] : bot[0], okT ? top[1] : bot[1], title, dist, wz - g_app.playerPos.z, col, isActive, clue);
 }
 
 static float resolveGroundZ(int poiIdx, float wx, float wy) {
@@ -175,48 +187,49 @@ static void refreshEntityCache() {
     Ped me = PLAYER::PLAYER_PED_ID();
     Vehicle myVeh = me.valid() ? PED::GET_VEHICLE_PED_IS_USING(me, FALSE) : Vehicle{};
 
-    static Entity buf[192];
-    int nV = worldGetAll(VH_WORLD_VEHICLES, buf, 192);
-    if (nV > 192) nV = 192;
+    static Entity vBuf[512];
+    int nV = worldGetAll(VH_WORLD_VEHICLES, vBuf, 512);
+    if (nV > 512) nV = 512;
     for (int i = 0; i < nV; ++i) {
-        if (!buf[i].valid() || (myVeh.valid() && buf[i] == myVeh)) continue;
-        if (ENTITY::IS_ENTITY_ATTACHED(buf[i])) continue;
-        Vector3 c = ENTITY::GET_ENTITY_COORDS(buf[i], TRUE);
+        if (!vBuf[i].valid() || (myVeh.valid() && vBuf[i] == myVeh)) continue;
+        if (ENTITY::IS_ENTITY_ATTACHED(vBuf[i])) continue;
+        Vector3 c = ENTITY::GET_ENTITY_COORDS(vBuf[i], TRUE);
         if (c.x == 0.0f && c.y == 0.0f) continue;
         if (dist2D(g_app.playerPos.x, g_app.playerPos.y, c.x, c.y) <= 85.0f) {
-            g_ents.push_back({buf[i], c.x, c.y, c.z, 0, static_cast<uint32_t>(ENTITY::GET_ENTITY_MODEL(buf[i])),
-                              ENTITY::IS_ENTITY_A_MISSION_ENTITY(buf[i]) != 0, nullptr});
+            g_ents.push_back({vBuf[i], c.x, c.y, c.z, 0, static_cast<uint32_t>(ENTITY::GET_ENTITY_MODEL(vBuf[i])),
+                              ENTITY::IS_ENTITY_A_MISSION_ENTITY(vBuf[i]) != 0, nullptr});
         }
     }
 
-    int nP = worldGetAll(VH_WORLD_PICKUPS, buf, 192);
-    if (nP > 192) nP = 192;
+    int nP = worldGetAll(VH_WORLD_PICKUPS, vBuf, 512);
+    if (nP > 512) nP = 512;
     for (int i = 0; i < nP; ++i) {
-        if (!buf[i].valid() || ENTITY::IS_ENTITY_ATTACHED(buf[i])) continue;
-        Vector3 c = ENTITY::GET_ENTITY_COORDS(buf[i], TRUE);
+        if (!vBuf[i].valid() || ENTITY::IS_ENTITY_ATTACHED(vBuf[i])) continue;
+        Vector3 c = ENTITY::GET_ENTITY_COORDS(vBuf[i], TRUE);
         if (c.x == 0.0f && c.y == 0.0f) continue;
         if (dist2D(g_app.playerPos.x, g_app.playerPos.y, c.x, c.y) <= 65.0f) {
-            g_ents.push_back({buf[i], c.x, c.y, c.z, 1, 0, true, nullptr});
+            g_ents.push_back({vBuf[i], c.x, c.y, c.z, 1, 0, true, nullptr});
         }
     }
 
-    // Scan ONLY verified loot/safe/keypad props OR script-spawned mission objects (never static scenery!)
-    int nO = worldGetAll(VH_WORLD_OBJECTS, buf, 192);
-    if (nO > 192) nO = 192;
+    // Large 4096 buffer so dense interiors/motels never clip out loot boxes, safes & cards!
+    static Entity oBuf[4096];
+    int nO = worldGetAll(VH_WORLD_OBJECTS, oBuf, 4096);
+    if (nO > 4096) nO = 4096;
     for (int i = 0; i < nO; ++i) {
-        if (!buf[i].valid() || ENTITY::IS_ENTITY_ATTACHED(buf[i])) continue;
-        Vector3 c = ENTITY::GET_ENTITY_COORDS(buf[i], TRUE);
+        if (!oBuf[i].valid()) continue;
+        const uint32_t mh = static_cast<uint32_t>(ENTITY::GET_ENTITY_MODEL(oBuf[i]));
+        const LootPropInfo* lp = lookupLootProp(mh);
+        const bool isMis = ENTITY::IS_ENTITY_A_MISSION_ENTITY(oBuf[i]) != 0;
+        if (!lp && !isMis) continue;
+        if (ENTITY::IS_ENTITY_ATTACHED(oBuf[i])) continue;
+        Vector3 c = ENTITY::GET_ENTITY_COORDS(oBuf[i], TRUE);
         if (c.x == 0.0f && c.y == 0.0f) continue;
         if (dist2D(g_app.playerPos.x, g_app.playerPos.y, c.x, c.y) > 55.0f) continue;
-        const uint32_t mh = static_cast<uint32_t>(ENTITY::GET_ENTITY_MODEL(buf[i]));
-        const LootPropInfo* lp = lookupLootProp(mh);
-        const bool isMis = ENTITY::IS_ENTITY_A_MISSION_ENTITY(buf[i]) != 0;
-        if (!lp && !isMis) continue;
-        // Skip huge building/wall/bridge mission objects
         alignas(16) Vector3 mn{}, mx{};
         MISC::GET_MODEL_DIMENSIONS(mh, reinterpret_cast<Any>(&mn), reinterpret_cast<Any>(&mx));
         if ((mx.x - mn.x) > 3.2f || (mx.y - mn.y) > 3.2f || (mx.z - mn.z) > 3.2f) continue;
-        g_ents.push_back({buf[i], c.x, c.y, c.z, 2, mh, isMis, lp});
+        g_ents.push_back({oBuf[i], c.x, c.y, c.z, 2, mh, isMis, lp});
     }
 }
 
@@ -323,6 +336,7 @@ void espDrawAll() {
     }
 
     // 4. Real 3D wireframe boxes on actual spawned Loot Boxes, Safes, Keypads, Collectibles & Script Loot Objects!
+    std::vector<int> alreadyBoxedPoi;
     int objBoxed = 0;
     for (const auto& ce : g_ents) {
         if (ce.kind != 2 || objBoxed >= 10) continue;
@@ -338,38 +352,49 @@ void espDrawAll() {
             else if (ce.propInfo->kind == 4) col = 0x5CD678FFu;  // Collectible
             else if (ce.propInfo->kind == 5) col = 0xFF9E44FFu;  // Cash / Stash
         }
-        // If it's a script-spawned mission object near a Loot/Safe/Stash/Collectible/Weapon POI, use the POI's exact name!
-        for (const auto& poi : g_app.pois) {
+        int matchedPoi = -1;
+        for (int i = 0; i < static_cast<int>(g_app.pois.size()); ++i) {
+            const Poi& poi = g_app.pois[i];
             if (poi.cat != CAT_LOOT_SPOTS && poi.cat != CAT_SAFES_VAULTS &&
                 poi.cat != CAT_HIDDEN_STASH && poi.cat != CAT_COLLECTIBLES && poi.cat != CAT_WEAPONS_GEAR) continue;
             if (dist2D(poi.x, poi.y, ce.x, ce.y) <= 10.0f) {
                 label = poi.name.c_str();
                 col = kCategories[poi.cat].uiColor;
+                matchedPoi = i;
                 break;
             }
         }
-        if (label && drawEntity3DBox(ce.ent, label, d, col, false, false)) ++objBoxed;
+        if (label && drawEntity3DBox(ce.ent, label, d, col, false, false)) {
+            ++objBoxed;
+            if (matchedPoi >= 0) alreadyBoxedPoi.push_back(matchedPoi);
+        }
     }
 
-    // 4. Optional ESP_WIDE mode: compact 3D diamond pinpoints for nearby database POIs (<85m)
-    if (mode != ESP_WIDE) return;
+    // 5. Close-range clean 3D diamond pinpoints + room/location clue (38m in SMART mode, 85m in WIDE mode)
+    //    so cards/safes/loot inside rooms or behind walls are ALWAYS easy to locate without giant cages!
+    const float pinRange = (mode == ESP_WIDE) ? 85.0f : 38.0f;
+    const int pinMax = (mode == ESP_WIDE) ? 10 : 6;
     struct Cand { int idx; float dist; };
     std::vector<Cand> cands;
     for (int i = 0; i < static_cast<int>(g_app.pois.size()); ++i) {
         if (g_app.mission.state != MS_IDLE && g_app.mission.poiIndex == i) continue;
+        if (std::find(alreadyBoxedPoi.begin(), alreadyBoxedPoi.end(), i) != alreadyBoxedPoi.end()) continue;
         const Poi& poi = g_app.pois[i];
         if (g_app.cfg.catMode[poi.cat] == MODE_OFF) continue;
+        // In SMART mode skip Activities & Hidden Cars (cars use verified live vehicle ESP above)
+        if (mode == ESP_NEARBY && (poi.cat == CAT_ACTIVITIES || poi.cat == CAT_HIDDEN_CARS)) continue;
         float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, poi.x, poi.y);
-        if (d > 85.0f) continue;
+        if (d > pinRange) continue;
         PoiEval ev = evaluatePoi(i);
         if (ev.status == PS_DONE || ev.status == PS_LOCKED) continue;
         cands.push_back({i, d});
     }
     std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.dist < b.dist; });
-    for (int k = 0; k < static_cast<int>(cands.size()) && k < 8; ++k) {
+    for (int k = 0; k < static_cast<int>(cands.size()) && k < pinMax; ++k) {
         const Poi& poi = g_app.pois[cands[k].idx];
         float gz = resolveGroundZ(cands[k].idx, poi.x, poi.y);
-        drawClean3DPin(poi.x, poi.y, gz, poi.name.c_str(), cands[k].dist, kCategories[poi.cat].uiColor, false);
+        drawClean3DPin(poi.x, poi.y, gz, poi.name.c_str(), cands[k].dist, kCategories[poi.cat].uiColor, false,
+                       poi.desc.empty() ? nullptr : poi.desc.c_str());
     }
 }
 

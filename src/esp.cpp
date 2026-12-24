@@ -14,7 +14,7 @@ namespace jm {
 struct CachedEnt {
     Entity ent;
     float x = 0.0f, y = 0.0f, z = 0.0f;
-    int kind = 0;  // 0 vehicle, 1 pickup, 2 object
+    int kind = 0;  // 0 parked vehicle, 1 world pickup
 };
 
 static std::vector<CachedEnt> g_ents;
@@ -23,20 +23,20 @@ static std::unordered_map<int, float> g_groundZCache;
 
 const char* espModeName(int m) {
     switch (m) {
-        case ESP_NEARBY:      return "3D ESP NEARBY (<65m)";
-        case ESP_ACTIVE_ONLY: return "3D ESP ACTIVE ONLY";
-        case ESP_WIDE:        return "3D ESP WIDE (<120m)";
+        case ESP_NEARBY:      return "SMART 3D ESP (REAL OBJECTS)";
+        case ESP_ACTIVE_ONLY: return "ACTIVE TARGET ONLY";
+        case ESP_WIDE:        return "ALL NEARBY POIs (<85m)";
         case ESP_OFF:         return "OFF";
-        default:              return "3D ESP NEARBY (<65m)";
+        default:              return "SMART 3D ESP (REAL OBJECTS)";
     }
 }
 
 const char* espModeDesc(int m) {
     switch (m) {
-        case ESP_NEARBY:      return "3D ESP (<65m): Draws 3D wireframe boxes on nearby cars/loot/safes & pillars through walls.";
-        case ESP_ACTIVE_ONLY: return "ACTIVE ONLY: Draws 3D wireframe box & vertical pillar only on your tracked destination.";
-        case ESP_WIDE:        return "WIDE (<120m): Draws 3D ESP boxes & pillars up to 120m around you.";
-        case ESP_OFF:         return "OFF: No 3D boxes or pillars drawn in the world.";
+        case ESP_NEARBY:      return "SMART: 3D boxes ONLY on real parked hidden cars, live pickups & your Active Target.";
+        case ESP_ACTIVE_ONLY: return "ACTIVE ONLY: Shows a clean 3D diamond beacon only on your active tracked target.";
+        case ESP_WIDE:        return "ALL NEARBY: Adds compact 3D pinpoints for nearby database POIs (<85m).";
+        case ESP_OFF:         return "OFF: No 3D overlays drawn in the world.";
         default:              return "";
     }
 }
@@ -47,7 +47,7 @@ static bool worldToScreen(float wx, float wy, float wz, float* sx, float* sy) {
             reinterpret_cast<Any>(ox), reinterpret_cast<Any>(oy))) {
         return false;
     }
-    if (ox[0] < -0.15f || ox[0] > 1.15f || oy[0] < -0.15f || oy[0] > 1.15f) return false;
+    if (ox[0] < -0.10f || ox[0] > 1.10f || oy[0] < -0.10f || oy[0] > 1.10f) return false;
     *sx = ox[0];
     *sy = oy[0];
     return true;
@@ -61,26 +61,29 @@ static void drawEdge(const float a[2], const float b[2], bool okA, bool okB, flo
 static void drawLabelTag(float sx, float sy, const char* title, float dist, float dz, uint32_t col, bool isActive) {
     if (sx < 0.02f || sx > 0.98f || sy < 0.02f || sy > 0.94f) return;
     char buf[96];
-    if (dz >= 2.3f) std::snprintf(buf, sizeof(buf), "%.26s  %.0fm  ^ +%.0fm", title, dist, dz);
-    else if (dz <= -2.3f) std::snprintf(buf, sizeof(buf), "%.26s  %.0fm  v %.0fm", title, dist, dz);
+    if (dz >= 2.5f) std::snprintf(buf, sizeof(buf), "%.26s  %.0fm  ^ +%.0fm", title, dist, dz);
+    else if (dz <= -2.5f) std::snprintf(buf, sizeof(buf), "%.26s  %.0fm  v %.0fm", title, dist, dz);
     else std::snprintf(buf, sizeof(buf), "%.28s  %.0fm", title, dist);
 
-    float tw = getTextWidth(buf, 0.0132f);
-    if (tw < 0.055f) tw = 0.055f;
-    const float bw = tw + 0.014f, bh = 0.022f;
-    drawRect(sx - bw * 0.5f, sy - bh - 0.004f, bw, bh, isActive ? 0x101626E8u : 0x090D18CCu);
+    float tw = getTextWidth(buf, 0.013f);
+    if (tw < 0.05f) tw = 0.05f;
+    const float bw = tw + 0.014f, bh = 0.021f;
+    drawRect(sx - bw * 0.5f, sy - bh - 0.004f, bw, bh, isActive ? 0x101626E8u : 0x090D18C8u);
     drawRect(sx - bw * 0.5f, sy - bh - 0.004f, 0.003f, bh, col);
-    drawText(buf, sx, sy - bh + 0.0005f, 0.0132f, isActive ? 0xFFD95AFFu : 0xF8FAFCFFu, 1);
+    drawText(buf, sx, sy - bh + 0.0005f, 0.013f, isActive ? 0xFFD95AFFu : 0xF8FAFCFFu, 1);
 }
 
 static bool drawEntity3DBox(Entity ent, const char* title, float dist, uint32_t col, bool isActive) {
     if (!ent.valid()) return false;
+    if (ENTITY::IS_ENTITY_ATTACHED(ent)) return false;
+
     Hash model = ENTITY::GET_ENTITY_MODEL(ent);
     alignas(16) Vector3 mn{}, mx{};
     MISC::GET_MODEL_DIMENSIONS(model, reinterpret_cast<Any>(&mn), reinterpret_cast<Any>(&mx));
-    if ((mx.x - mn.x) < 0.12f || (mx.x - mn.x) > 18.0f) {
-        mn = Vector3{-0.55f, -0.55f, -0.1f, 0.0f};
-        mx = Vector3{0.55f, 0.55f, 1.1f, 0.0f};
+    const float sxLen = mx.x - mn.x, syLen = mx.y - mn.y, szLen = mx.z - mn.z;
+    if (sxLen < 0.08f || sxLen > 9.0f || syLen < 0.08f || syLen > 12.0f || szLen < 0.05f || szLen > 6.0f) {
+        mn = Vector3{-0.35f, -0.35f, -0.05f, 0.0f};
+        mx = Vector3{0.35f, 0.35f, 0.65f, 0.0f};
     }
 
     const Vector3 localCorners[8] = {
@@ -102,10 +105,10 @@ static bool drawEntity3DBox(Entity ent, const char* title, float dist, uint32_t 
             if (p[i][1] < topY) { topY = p[i][1]; topX = p[i][0]; }
         }
     }
-    if (visCount < 3) return false;
+    if (visCount < 4) return false;
 
-    const float lw = isActive ? 0.0022f : 0.0016f;
-    const uint32_t lineCol = (col & 0xFFFFFF00u) | (isActive ? 0xF0u : 0xCCu);
+    const float lw = isActive ? 0.0020f : 0.0014f;
+    const uint32_t lineCol = (col & 0xFFFFFF00u) | (isActive ? 0xEEu : 0xCCu);
     static const int kEdges[12][2] = {
         {0,1},{1,2},{2,3},{3,0}, {4,5},{5,6},{6,7},{7,4}, {0,4},{1,5},{2,6},{3,7}
     };
@@ -116,46 +119,31 @@ static bool drawEntity3DBox(Entity ent, const char* title, float dist, uint32_t 
     return true;
 }
 
-static void drawPoi3DPillar(float wx, float wy, float wz, const char* title, float dist, uint32_t col, bool isActive) {
-    const float r = isActive ? 0.85f : 0.55f;
-    const float h = isActive ? 2.2f : 1.5f;
-    const Vector3 pts[8] = {
-        {wx, wy - r, wz, 0.0f}, {wx + r, wy, wz, 0.0f}, {wx, wy + r, wz, 0.0f}, {wx - r, wy, wz, 0.0f},
-        {wx, wy - r, wz + h, 0.0f}, {wx + r, wy, wz + h, 0.0f}, {wx, wy + r, wz + h, 0.0f}, {wx - r, wy, wz + h, 0.0f}
-    };
-    float p[8][2] = {};
-    bool ok[8] = {};
-    int vis = 0;
-    for (int i = 0; i < 8; ++i) {
-        ok[i] = worldToScreen(pts[i].x, pts[i].y, pts[i].z, &p[i][0], &p[i][1]);
-        if (ok[i]) ++vis;
-    }
-    float cBot[2] = {}, cTop[2] = {};
-    bool okBot = worldToScreen(wx, wy, wz, &cBot[0], &cBot[1]);
-    bool okTop = worldToScreen(wx, wy, wz + (isActive ? 6.5f : 3.2f), &cTop[0], &cTop[1]);
-    if (vis < 2 && !okBot && !okTop) return;
+// Clean compact floating 3D diamond pinpoint (no giant cage blocking the view)
+static void drawClean3DPin(float wx, float wy, float wz, const char* title, float dist, uint32_t col, bool isActive) {
+    const float r = isActive ? 0.35f : 0.22f;
+    const float zMid = wz + (isActive ? 1.5f : 1.1f);
+    float top[2] = {}, bot[2] = {}, l[2] = {}, ri[2] = {};
+    bool okT = worldToScreen(wx, wy, zMid + r * 1.4f, &top[0], &top[1]);
+    bool okB = worldToScreen(wx, wy, zMid - r * 1.4f, &bot[0], &bot[1]);
+    bool okL = worldToScreen(wx - r, wy, zMid, &l[0], &l[1]);
+    bool okR = worldToScreen(wx + r, wy, zMid, &ri[0], &ri[1]);
+    if (!okT && !okB) return;
 
-    const float lw = isActive ? 0.0022f : 0.0015f;
-    const uint32_t boxCol = (col & 0xFFFFFF00u) | (isActive ? 0xEEu : 0xC4u);
-    static const int kEdges[12][2] = {
-        {0,1},{1,2},{2,3},{3,0}, {4,5},{5,6},{6,7},{7,4}, {0,4},{1,5},{2,6},{3,7}
-    };
-    for (const auto& e : kEdges) drawEdge(p[e[0]], p[e[1]], ok[e[0]], ok[e[1]], lw, boxCol);
-
-    // Vertical locator beam through walls/roofs
-    if (okBot && okTop) drawLine(cBot[0], cBot[1], cTop[0], cTop[1], lw * 0.85f, (col & 0xFFFFFF00u) | 0x88u);
-
-    float lblX = okTop ? cTop[0] : cBot[0];
-    float lblY = okTop ? cTop[1] : cBot[1];
-    drawLabelTag(lblX, lblY, title, dist, wz - g_app.playerPos.z, col, isActive);
+    const float lw = isActive ? 0.0020f : 0.0014f;
+    const uint32_t c = (col & 0xFFFFFF00u) | (isActive ? 0xF0u : 0xC8u);
+    drawEdge(top, l, okT, okL, lw, c);
+    drawEdge(top, ri, okT, okR, lw, c);
+    drawEdge(bot, l, okB, okL, lw, c);
+    drawEdge(bot, ri, okB, okR, lw, c);
+    drawLabelTag(okT ? top[0] : bot[0], okT ? top[1] : bot[1], title, dist, wz - g_app.playerPos.z, col, isActive);
 }
 
 static float resolveGroundZ(int poiIdx, float wx, float wy) {
     auto it = g_groundZCache.find(poiIdx);
     if (it != g_groundZCache.end()) return it->second;
     alignas(16) float oz[4] = {}, on[4] = {};
-    float probeZ = g_app.playerPos.z + 35.0f;
-    if (MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD(Vector3{wx, wy, probeZ, 0.0f},
+    if (MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD(Vector3{wx, wy, g_app.playerPos.z + 20.0f, 0.0f},
             reinterpret_cast<Any>(oz), reinterpret_cast<Any>(on)) &&
         oz[0] > -40.0f && oz[0] < 1200.0f) {
         g_groundZCache[poiIdx] = oz[0];
@@ -170,30 +158,40 @@ static void refreshEntityCache() {
     g_lastEntScanMs = now;
     g_ents.clear();
 
+    Ped me = PLAYER::PLAYER_PED_ID();
+    Vehicle myVeh = me.valid() ? PED::GET_VEHICLE_PED_IS_USING(me, FALSE) : Vehicle{};
+
     static Entity buf[192];
-    auto addPool = [&](int pool, int kind, float maxR) {
-        int n = worldGetAll(pool, buf, 192);
-        if (n > 192) n = 192;
-        for (int i = 0; i < n; ++i) {
-            if (!buf[i].valid()) continue;
-            Vector3 c = ENTITY::GET_ENTITY_COORDS(buf[i], TRUE);
-            if (c.x == 0.0f && c.y == 0.0f) continue;
-            if (dist2D(g_app.playerPos.x, g_app.playerPos.y, c.x, c.y) <= maxR) {
-                g_ents.push_back({buf[i], c.x, c.y, c.z, kind});
-            }
+    int nV = worldGetAll(VH_WORLD_VEHICLES, buf, 192);
+    if (nV > 192) nV = 192;
+    for (int i = 0; i < nV; ++i) {
+        if (!buf[i].valid() || (myVeh.valid() && buf[i] == myVeh)) continue;
+        if (ENTITY::IS_ENTITY_ATTACHED(buf[i])) continue;
+        Vector3 c = ENTITY::GET_ENTITY_COORDS(buf[i], TRUE);
+        if (c.x == 0.0f && c.y == 0.0f) continue;
+        if (dist2D(g_app.playerPos.x, g_app.playerPos.y, c.x, c.y) <= 85.0f) {
+            g_ents.push_back({buf[i], c.x, c.y, c.z, 0});
         }
-    };
-    addPool(VH_WORLD_VEHICLES, 0, 95.0f);
-    addPool(VH_WORLD_PICKUPS, 1, 75.0f);
-    addPool(VH_WORLD_OBJECTS, 2, 55.0f);
+    }
+
+    int nP = worldGetAll(VH_WORLD_PICKUPS, buf, 192);
+    if (nP > 192) nP = 192;
+    for (int i = 0; i < nP; ++i) {
+        if (!buf[i].valid() || ENTITY::IS_ENTITY_ATTACHED(buf[i])) continue;
+        Vector3 c = ENTITY::GET_ENTITY_COORDS(buf[i], TRUE);
+        if (c.x == 0.0f && c.y == 0.0f) continue;
+        if (dist2D(g_app.playerPos.x, g_app.playerPos.y, c.x, c.y) <= 65.0f) {
+            g_ents.push_back({buf[i], c.x, c.y, c.z, 1});
+        }
+    }
 }
 
 static Entity findMatchingEntity(const Poi& poi) {
-    float bestD = (poi.cat == CAT_HIDDEN_CARS) ? 10.0f : 4.5f;
+    const int wantKind = (poi.cat == CAT_HIDDEN_CARS) ? 0 : 1;
+    float bestD = (wantKind == 0) ? 9.0f : 6.0f;
     Entity best{};
     for (const auto& ce : g_ents) {
-        if (poi.cat == CAT_HIDDEN_CARS && ce.kind != 0) continue;
-        if (poi.cat != CAT_HIDDEN_CARS && ce.kind == 0) continue;
+        if (ce.kind != wantKind) continue;
         float d = dist2D(poi.x, poi.y, ce.x, ce.y);
         if (d < bestD) { bestD = d; best = ce.ent; }
     }
@@ -205,17 +203,17 @@ void espDrawAll() {
     if (mode == ESP_OFF || !g_app.playerValid || !gameInView()) return;
     refreshEntityCache();
 
-    // 1. Active Guided Journey step (always drawn up to 450m)
+    // 1. Active Guided Journey step (clean 3D diamond pinpoint)
     if (g_guided.active && g_guided.stepIndex < static_cast<int>(g_guided.steps.size())) {
         const auto& st = g_guided.steps[g_guided.stepIndex];
         float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, st.x, st.y);
         if (d <= 450.0f) {
             float gz = resolveGroundZ(-1000 - g_guided.stepIndex, st.x, st.y);
-            drawPoi3DPillar(st.x, st.y, gz, st.title.c_str(), d, 0xFFD95AFFu, true);
+            drawClean3DPin(st.x, st.y, gz, st.title.c_str(), d, 0xFFD95AFFu, true);
         }
     }
 
-    // 2. Active single target (always drawn up to 450m)
+    // 2. Active single target (real 3D box if vehicle/pickup, else clean 3D pinpoint)
     if (g_app.mission.state != MS_IDLE && g_app.mission.poiIndex >= 0 &&
         g_app.mission.poiIndex < static_cast<int>(g_app.pois.size())) {
         const Poi& poi = g_app.pois[g_app.mission.poiIndex];
@@ -224,16 +222,35 @@ void espDrawAll() {
             Entity ent = findMatchingEntity(poi);
             if (!ent.valid() || !drawEntity3DBox(ent, poi.name.c_str(), d, 0xFFD95AFFu, true)) {
                 float gz = resolveGroundZ(g_app.mission.poiIndex, poi.x, poi.y);
-                drawPoi3DPillar(poi.x, poi.y, gz, poi.name.c_str(), d, 0xFFD95AFFu, true);
+                drawClean3DPin(poi.x, poi.y, gz, poi.name.c_str(), d, 0xFFD95AFFu, true);
             }
         }
     }
 
     if (mode == ESP_ACTIVE_ONLY || !g_app.cfg.masterEnabled) return;
 
-    const float maxR = (mode == ESP_WIDE) ? 120.0f : 65.0f;
-    const int maxItems = (mode == ESP_WIDE) ? 14 : 8;
+    // 3. Real 3D wireframe boxes on actual spawned hidden cars & live world pickups (ZERO fake scenery boxes!)
+    int boxed = 0;
+    for (int i = 0; i < static_cast<int>(g_app.pois.size()) && boxed < 6; ++i) {
+        const Poi& poi = g_app.pois[i];
+        if (poi.cat != CAT_HIDDEN_CARS || g_app.cfg.catMode[poi.cat] == MODE_OFF) continue;
+        float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, poi.x, poi.y);
+        if (d > 75.0f) continue;
+        Entity veh = findMatchingEntity(poi);
+        if (veh.valid() && drawEntity3DBox(veh, poi.name.c_str(), d, kCategories[poi.cat].uiColor, false)) ++boxed;
+    }
 
+    if (g_app.cfg.liveEntityRadar) {
+        int pDrawn = 0;
+        for (const auto& ce : g_ents) {
+            if (ce.kind != 1 || pDrawn >= 6) continue;
+            float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, ce.x, ce.y);
+            if (d <= 55.0f && drawEntity3DBox(ce.ent, "Pickup / Loot", d, 0x4ADE80FFu, false)) ++pDrawn;
+        }
+    }
+
+    // 4. Optional ESP_WIDE mode: compact 3D diamond pinpoints for nearby database POIs (<85m)
+    if (mode != ESP_WIDE) return;
     struct Cand { int idx; float dist; };
     std::vector<Cand> cands;
     for (int i = 0; i < static_cast<int>(g_app.pois.size()); ++i) {
@@ -241,32 +258,16 @@ void espDrawAll() {
         const Poi& poi = g_app.pois[i];
         if (g_app.cfg.catMode[poi.cat] == MODE_OFF) continue;
         float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, poi.x, poi.y);
-        if (d > maxR) continue;
+        if (d > 85.0f) continue;
         PoiEval ev = evaluatePoi(i);
         if (ev.status == PS_DONE || ev.status == PS_LOCKED) continue;
         cands.push_back({i, d});
     }
     std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.dist < b.dist; });
-
-    for (int k = 0; k < static_cast<int>(cands.size()) && k < maxItems; ++k) {
-        const int idx = cands[k].idx;
-        const Poi& poi = g_app.pois[idx];
-        const uint32_t col = kCategories[poi.cat].uiColor;
-        Entity ent = findMatchingEntity(poi);
-        if (!ent.valid() || !drawEntity3DBox(ent, poi.name.c_str(), cands[k].dist, col, false)) {
-            float gz = resolveGroundZ(idx, poi.x, poi.y);
-            drawPoi3DPillar(poi.x, poi.y, gz, poi.name.c_str(), cands[k].dist, col, false);
-        }
-    }
-
-    // 3. Also box live spawned world pickups within 40m
-    if (g_app.cfg.liveEntityRadar) {
-        int pDrawn = 0;
-        for (const auto& ce : g_ents) {
-            if (ce.kind != 1 || pDrawn >= 5) continue;
-            float d = dist2D(g_app.playerPos.x, g_app.playerPos.y, ce.x, ce.y);
-            if (d <= 40.0f && drawEntity3DBox(ce.ent, "World Pickup", d, 0x4ADE80FFu, false)) ++pDrawn;
-        }
+    for (int k = 0; k < static_cast<int>(cands.size()) && k < 8; ++k) {
+        const Poi& poi = g_app.pois[cands[k].idx];
+        float gz = resolveGroundZ(cands[k].idx, poi.x, poi.y);
+        drawClean3DPin(poi.x, poi.y, gz, poi.name.c_str(), cands[k].dist, kCategories[poi.cat].uiColor, false);
     }
 }
 

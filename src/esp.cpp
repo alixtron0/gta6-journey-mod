@@ -101,14 +101,15 @@ static bool drawEntity3DBox(Entity ent, const char* title, float dist, uint32_t 
     alignas(16) Vector3 mn{}, mx{};
     MISC::GET_MODEL_DIMENSIONS(model, reinterpret_cast<Any>(&mn), reinterpret_cast<Any>(&mx));
     const float sxLen = mx.x - mn.x, syLen = mx.y - mn.y, szLen = mx.z - mn.z;
-    if (sxLen < 0.25f || sxLen > 9.0f || syLen < 0.25f || syLen > 12.0f || szLen < 0.15f || szLen > 6.0f) {
+    if (sxLen < 0.14f || sxLen > 9.0f || syLen < 0.14f || syLen > 12.0f || szLen < 0.14f || szLen > 6.0f) {
         if (isVehicle) {
             const bool bike = vinfo && vinfo->isBike;
             mn = bike ? Vector3{-0.42f, -1.05f, -0.25f, 0.0f} : Vector3{-0.95f, -2.15f, -0.35f, 0.0f};
             mx = bike ? Vector3{0.42f, 1.05f, 0.95f, 0.0f} : Vector3{0.95f, 2.15f, 1.25f, 0.0f};
         } else {
-            mn = Vector3{-0.30f, -0.30f, -0.05f, 0.0f};
-            mx = Vector3{0.30f, 0.30f, 0.55f, 0.0f};
+            // Minimum visible 3D box for tiny collectibles (cards, watches, doubloons)
+            mn = Vector3{-0.16f, -0.16f, -0.16f, 0.0f};
+            mx = Vector3{0.16f, 0.16f, 0.22f, 0.0f};
         }
     }
 
@@ -371,10 +372,10 @@ void espDrawAll() {
         }
     }
 
-    // 5. Close-range clean 3D diamond pinpoints + room/location clue (38m in SMART mode, 85m in WIDE mode)
-    //    so cards/safes/loot inside rooms or behind walls are ALWAYS easy to locate without giant cages!
-    const float pinRange = (mode == ESP_WIDE) ? 85.0f : 38.0f;
-    const int pinMax = (mode == ESP_WIDE) ? 10 : 6;
+    // 5. In ESP_WIDE mode only: also draw 3D diamond pinpoints for nearby database POIs (<85m)
+    if (mode != ESP_WIDE) return;
+    const float pinRange = 85.0f;
+    const int pinMax = 10;
     struct Cand { int idx; float dist; };
     std::vector<Cand> cands;
     for (int i = 0; i < static_cast<int>(g_app.pois.size()); ++i) {
